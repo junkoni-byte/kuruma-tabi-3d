@@ -1321,10 +1321,17 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;K[e.code]=tr
 addEventListener('keyup',e=>{K[e.code]=false});
 addEventListener('blur',()=>{for(const k in K)K[k]=false});
 let drag=null;
-canvas.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);audioInit()});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;lastLook=performance.now();
+/* 指1本＝見まわす／指2本＝つまんで拡大・縮小（ピンチ） */
+const pts=new Map();let pinch=0;
+const pDist=()=>{const[a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1};
+canvas.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId)}catch(_){}audioInit();
+  if(pts.size===2){pinch=pDist();drag=null}else if(pts.size===1)drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY}
+  if(pts.size>=2){if(pts.size===2&&pinch){const d=pDist();zoom=clamp(zoom*pinch/d,.35,2.6);pinch=d;lastLook=performance.now()}return}
+  if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;lastLook=performance.now();
   if(mode==='walk'){W.camYaw-=dx*.006;look.pitch=clamp(look.pitch-dy*.004,-1.2,1.1)}else{look.yaw-=dx*.006;look.pitch=clamp(look.pitch-dy*.004,-1.2,1.2)}});
-const endDrag=e=>{if(drag&&drag.id===e.pointerId)drag=null};canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+const endDrag=e=>{pts.delete(e.pointerId);pinch=0;if(pts.size===1){const[id,q]=[...pts.entries()][0];drag={id,x:q.x,y:q.y}}else if(pts.size===2){pinch=pDist();drag=null}else drag=null};
+canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',e=>{zoom=clamp(zoom*(1+Math.sign(e.deltaY)*.1),.35,2.6)},{passive:true});
 const joy={x:0,y:0,id:null};
 {const el=$('#joy'),kn=el.querySelector('i');const upd=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;kn.style.transform=`translate(${x*40}px,${y*40}px)`};

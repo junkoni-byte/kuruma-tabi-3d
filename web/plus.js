@@ -1021,10 +1021,12 @@ G.hooks.update=(dt,rdt,now)=>{
   if(bT>0){bT-=rdt;if(bT<=0)xB.classList.remove('show')}
   saveT+=rdt;if(saveT>6&&playing){saveT=0;saveNow()}
   // auto quality fallback
-  if(playing&&window.__fps&&window.__fps<17&&S.quality!=='low'){lowT+=rdt;if(lowT>6){lowT=0;S.quality=S.quality==='high'?'mid':'low';applyQuality();G.toast('動きが重いので画質を「'+QN[S.quality]+'」にしました（メニューで変更できます）')}}else lowT=0};
+  if(playing&&window.__fps&&window.__fps<(TOUCH?24:17)&&S.quality!=='low'){lowT+=rdt;if(lowT>(TOUCH?4:6)){lowT=0;S.quality=S.quality==='high'?'mid':'low';applyQuality();G.toast('動きが重いので画質を「'+QN[S.quality]+'」にしました（メニューで変更できます）')}}else lowT=0};
 // ガス欠の救済
 const _rest=rest;G.hooks.timeBtn=()=>{if(S.fuel<=0){S.fuel=12;G.toast('ロードサービスが燃料を少し分けてくれた')}_rest()};
-G.hooks.render=()=>{if(composer)composer.render();else R.render(scene,cam);if(snap)doSnap()};
+/* 軽量化：影の描き直しを、標準は2コマに1回・軽いは3コマに1回にする（きれい は毎コマ） */
+let shN=0;
+G.hooks.render=()=>{const sk=S.quality==='high'?1:S.quality==='mid'?2:3;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=(shN++%sk===0);if(composer)composer.render();else R.render(scene,cam);if(snap)doSnap()};
 addEventListener('pagehide',()=>{if(G.mode==='walk'||G.mode==='drive')saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&(G.mode==='walk'||G.mode==='drive'))saveNow()});
 applyQuality();envUpdate();statDraw();qDraw();
 xP.style.cursor='pointer';xP.style.pointerEvents='auto';xP.onclick=()=>interact();
