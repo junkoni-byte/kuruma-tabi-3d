@@ -1,6 +1,7 @@
 # あごの横〜耳の下：三角形ごとに「顔の肌」と「髪の色」が交互に貼られてギザギザに見える所を直す。
 # 立体の位置で近くを調べ、肌に囲まれた髪色の画素は肌色に、髪に囲まれた肌色の画素は髪色に置きかえ、境目は少しぼかす。
 import numpy as np
+from scipy import ndimage
 from PIL import Image
 from scipy.spatial import cKDTree
 SP='/tmp/claude-0/s/092045056986/scratchpad/'
@@ -47,3 +48,21 @@ for i,l in enumerate(nbl):
 li=np.where(legs);o2[li]=cl_*.25+res*.75;al[li]=True
 rgba=np.zeros(img.shape[:2]+(4,),np.uint8);rgba[...,:3]=np.clip(o2,0,255);rgba[...,3]=al*255
 Image.fromarray(rgba).save('/home/user/kuruma3d/mh/hi3d_fix.png',optimize=True);print('leg texels',legs.sum())
+
+# 顔の肌（左右の頬・あご・額）：三角形ごとの色むら（明るい面・暗い面のまだら）を、立体の位置でぼかしてなめらかにする。目・眉・鼻・口はそのまま
+fs=cov&(cl==1)&np.isin(bo,[2,3])&(y>.80)&(y<.95)&(z>-.01)
+feat=((np.abs(fa)>.0)&((((np.abs(fa)-.025)/.022)**2+(fb/.016)**2)<1))|((np.abs(fa)<.012)&(fb<-.002)&(fb>-.034))|((np.abs(fa)<.022)&(fb<-.026)&(fb>-.048))|((fb>.012)&(fb<.035)&(np.abs(fa)>.008)&(np.abs(fa)<.05))
+fs&=~feat
+pf=pos[fs];cf=o2[fs];TF=cKDTree(pf);nbf=TF.query_ball_point(pf,.009);rf=np.zeros_like(cf)
+for i,l in enumerate(nbf):
+    l=np.array(l);w=np.exp(-((pf[l]-pf[i])**2).sum(1)/(2*.0035**2));rf[i]=(cf[l]*w[:,None]).sum(0)/w.sum()
+fi=np.where(fs);o2[fi]=cf*.15+rf*.85;al[fi]=True
+rgba=np.zeros(img.shape[:2]+(4,),np.uint8);rgba[...,:3]=np.clip(o2,0,255);rgba[...,3]=al*255
+Image.fromarray(rgba).save('/home/user/kuruma3d/mh/hi3d_fix.png',optimize=True);print('face texels',fs.sum())
+
+# 顔のふちのすぐ後ろに見える髪の内側の面（顔のほうを向いた面）は、影になった濃い髪の色にする（すき間から明るいピンクの面が見えないように）
+ih=np.load('innerhair.npy');tid=np.load('uvtid.npy')
+mm=cov&(tid>=0)&ih[np.clip(tid,0,len(ih)-1)];mm=ndimage.binary_dilation(mm,iterations=1)&cov&(cl==2)
+o2[mm]=o2[mm]*.32+np.array([34,18,12])*.68;al[mm]=True
+rgba=np.zeros(img.shape[:2]+(4,),np.uint8);rgba[...,:3]=np.clip(o2,0,255);rgba[...,3]=al*255
+Image.fromarray(rgba).save('/home/user/kuruma3d/mh/hi3d_fix.png',optimize=True);print('inner hair texels',mm.sum())

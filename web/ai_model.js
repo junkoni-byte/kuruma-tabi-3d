@@ -57,9 +57,9 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
     for(let t=0;t<ix.length;t+=3)for(let k=0;k<3;k++){const q=id[ix[t+k]],l=Math.hypot(ns[q*3],ns[q*3+1],ns[q*3+2])||1,d=(fn[t]*ns[q*3]+fn[t+1]*ns[q*3+1]+fn[t+2]*ns[q*3+2])/l;if(d<mn[q])mn[q]=d}
     const F=rig.face,side=q=>{const x=P[q*3],y=P[q*3+1],a=Math.abs((x-F.M[0])*F.R[0]+(y-F.M[1])*F.R[1]),b=(x-F.M[0])*F.U[0]+(y-F.M[1])*F.U[1];const E=rig.eyes,ea=Math.hypot(E[0][0]-E[1][0],E[0][1]-E[1][1])/2,eye=((a-ea)/.02)**2+(b/.013)**2<1,nose=a<.011&&b<-.004&&b>-.032,mouth=a<.02&&b<-.026&&b>-.046;
       return y>.78&&y<.95&&P[q*3+2]>-.04&&!hair[q]&&!eye&&!nose&&!mouth};   // 目・鼻・口だけは形を動かさない（頬やあごは、折れ目をならす）
-    const inz=new Uint8Array(M);for(let q=0;q<M;q++)if(side(q)&&mn[q]<.55)inz[q]=1;   // まわりと向きが大きくちがう（折れ曲がった）面の点
+    const inz=new Uint8Array(M);for(let q=0;q<M;q++)if(side(q))inz[q]=1;   // 顔の肌は左右とも全体をならす（三角形の面のかどが光で浮き出ないように）。目・鼻・口はのぞく   // まわりと向きが大きくちがう（折れ曲がった）面の点
     for(let r=0;r<3;r++){const add=[];for(let q=0;q<M;q++)if(inz[q])for(const k of nb[q])if(!inz[k]&&side(k))add.push(k);for(const k of add)inz[k]=1}
-    const Q=Float64Array.from(P);for(let it=0;it<24;it++){const S=Q.slice(),lam=it%2?-.53:.5;   /* ふくらみを保つならし方（縮めて、ふくらますを交互に） */for(let q=0;q<M;q++){if(!inz[q])continue;let sx=0,sy=0,sz=0,n=0;for(const k of nb[q]){if(hair[k])continue;sx+=S[k*3];sy+=S[k*3+1];sz+=S[k*3+2];n++}if(!n)continue;Q[q*3]+=lam*(sx/n-S[q*3]);Q[q*3+1]+=lam*(sy/n-S[q*3+1]);Q[q*3+2]+=lam*(sz/n-S[q*3+2])}}
+    const Q=Float64Array.from(P);for(let it=0;it<30;it++){const S=Q.slice(),lam=it%2?-.53:.5;   /* ふくらみを保つならし方（縮めて、ふくらますを交互に） */for(let q=0;q<M;q++){if(!inz[q])continue;let sx=0,sy=0,sz=0,n=0;for(const k of nb[q]){if(hair[k])continue;sx+=S[k*3];sy+=S[k*3+1];sz+=S[k*3+2];n++}if(!n)continue;Q[q*3]+=lam*(sx/n-S[q*3]);Q[q*3+1]+=lam*(sy/n-S[q*3+1]);Q[q*3+2]+=lam*(sz/n-S[q*3+2])}}
     // 顔の面のふち（あごの後ろ〜耳の下で、面が首の上で途切れている所）は、ふちの線がのこぎり状にギザギザしている。
     // ふちの点を、ふちに沿ったとなりの点の平均へくり返し寄せて、なめらかな曲線にし、少しだけ内側（首の側）へ沈めて段差を見せない
     {const ec=new Map(),ek=(a,b)=>a<b?a*1048576+b:b*1048576+a;for(let t=0;t<ix.length;t+=3){const v=[id[ix[t]],id[ix[t+1]],id[ix[t+2]]];if(v[0]===v[1]||v[1]===v[2]||v[0]===v[2])continue;for(let k=0;k<3;k++){const e=ek(v[k],v[(k+1)%3]);ec.set(e,(ec.get(e)||0)+1)}}
@@ -69,6 +69,10 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
       const hc=[0,.86,0];for(const q of bv){const dx=hc[0]-Q[q*3],dz=hc[2]-Q[q*3+2],l=Math.hypot(dx,dz)||1;Q[q*3]+=dx/l*.002;Q[q*3+2]+=dz/l*.002;inz[q]=1}
       // ふちのすぐ内側の点も、ふちに合わせて軽くならす
       const ring=new Set();for(const q of bv)for(const k of nb[q])if(!hair[k]&&!bn.has(k))ring.add(k);for(let it=0;it<6;it++){const S=Q.slice();for(const q of ring){let x=0,y=0,z=0,n=0;for(const k of nb[q]){x+=S[k*3];y+=S[k*3+1];z+=S[k*3+2];n++}Q[q*3]=.5*S[q*3]+.5*x/n;Q[q*3+1]=.5*S[q*3+1]+.5*y/n;Q[q*3+2]=.5*S[q*3+2]+.5*z/n}}for(const q of ring)inz[q]=1}
+    // 頬が内側へ折れ返っている所（光が逆に当たって、灰色の筋やすき間に見える）は、まわりの点の平均へくり返し寄せて、折れ目をのばす
+    if(rig.fold&&rig.fold.length){const fs=new Set(rig.fold.map(v=>id[v]));for(let r=0;r<2;r++){const add=[];for(const q of fs)for(const k of nb[q])if(!hair[k])add.push(k);for(const k of add)fs.add(k)}
+      const core=new Set(rig.fold.map(v=>id[v]));for(let it=0;it<60;it++){const S=Q.slice();for(const q of fs){let x=0,y=0,z=0,n=0;for(const k of nb[q]){if(hair[k])continue;x+=S[k*3];y+=S[k*3+1];z+=S[k*3+2];n++}if(!n)continue;const w=core.has(q)?.7:.35;Q[q*3]+=w*(x/n-S[q*3]);Q[q*3+1]+=w*(y/n-S[q*3+1]);Q[q*3+2]+=w*(z/n-S[q*3+2])}}
+      for(const q of fs)inz[q]=1}
     for(let i=0;i<N;i++){const q=id[i];if(inz[q])A.setXYZ(i,Q[q*3],Q[q*3+1],Q[q*3+2])}}
   // 法線を作り直す：テクスチャの継ぎ目で頂点が分かれている所も、同じ位置なら同じ法線にする（継ぎ目が線になって見えないように）
   {const A=geo.attributes.position,ix=geo.index.array,N=A.count,key=new Map(),id=new Uint32Array(N);let m=0;
@@ -92,6 +96,14 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
       // 表と裏の面が重なって向きが打ち消し合う所（平均がほぼゼロ）は、元データの法線をそのまま使う（面がまっ白に光るのを防ぐ）
       if(l<.3*mag[j/3]||!l){if(N0){nr[i*3]=N0.getX(i);nr[i*3+1]=N0.getY(i);nr[i*3+2]=N0.getZ(i)}else nr[i*3+1]=1;continue}
       nr[i*3]=acc[j]/l;nr[i*3+1]=acc[j+1]/l;nr[i*3+2]=acc[j+2]/l}
+    // 顔の肌は、法線（光の当たる向き）をとなり同士でならして、やわらかく丸い陰影にする（低いポリゴンの面のかどが、光で三角形に見えないように）
+    if(this.reg&&rig.face){const U=geo.attributes.uv,Rg=this.reg,RW=Rg.width,RH=Rg.height,F=rig.face,E=rig.eyes,ea=Math.hypot(E[0][0]-E[1][0],E[0][1]-E[1][1])/2,fz=new Uint8Array(mn_);
+      for(let i=0;i<N;i++){const x=A.getX(i),y=A.getY(i),z=A.getZ(i);if(y<.8||y>.95||z<-.02)continue;const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH))),v=Rg.data[(py*RW+px)*4];if((v>>5)!==1||((v&31)!==3&&(v&31)!==2))continue;
+        const a=Math.abs((x-F.M[0])*F.R[0]+(y-F.M[1])*F.R[1]),b=(x-F.M[0])*F.U[0]+(y-F.M[1])*F.U[1];if(((a-ea)/.022)**2+(b/.015)**2<1)continue;fz[idn[i]]=1}
+      const nbn=Array.from({length:mn_},()=>new Set());for(let t=0;t<ix.length;t+=3){const a=idn[ix[t]],b=idn[ix[t+1]],c=idn[ix[t+2]];if(fz[a]||fz[b]||fz[c]){nbn[a].add(b).add(c);nbn[b].add(a).add(c);nbn[c].add(a).add(b)}}
+      const G=new Float32Array(mn_*3);for(let i=0;i<N;i++){const j=idn[i];G[j*3]=nr[i*3];G[j*3+1]=nr[i*3+1];G[j*3+2]=nr[i*3+2]}
+      for(let it=0;it<5;it++){const S=G.slice();for(let j=0;j<mn_;j++){if(!fz[j])continue;let x=S[j*3]*2,y=S[j*3+1]*2,z=S[j*3+2]*2;for(const k of nbn[j]){const d=S[k*3]*S[j*3]+S[k*3+1]*S[j*3+1]+S[k*3+2]*S[j*3+2],sg=d<0?-1:1;x+=S[k*3]*sg;y+=S[k*3+1]*sg;z+=S[k*3+2]*sg}const l=Math.hypot(x,y,z)||1;G[j*3]=x/l;G[j*3+1]=y/l;G[j*3+2]=z/l}}
+      for(let i=0;i<N;i++){const j=idn[i];if(!fz[j])continue;const sg=G[j*3]*nr[i*3]+G[j*3+1]*nr[i*3+1]+G[j*3+2]*nr[i*3+2]<0?-1:1;nr[i*3]=G[j*3]*sg;nr[i*3+1]=G[j*3+1]*sg;nr[i*3+2]=G[j*3+2]*sg}}
     geo.setAttribute('normal',new THREE.BufferAttribute(nr,3));this.weld=id;this.weldN=m}
   mat.metalnessMap=null;mat.roughnessMap=null;mat.metalness=0;mat.roughness=.76;   // つやの画像も使わず、肌や布らしい落ち着いた質感にそろえる（面がぎらっと白く光るのを防ぐ）
   mat.normalMap=null;   // 元データの凹凸用の画像（法線マップ）は、テクスチャの継ぎ目に沿って縫い目のような筋が出るので使わない
@@ -401,6 +413,12 @@ AIM.apply=function(ch,c={}){
   ch.root.traverse(o=>{if(o.isMesh||o.isLine||o.isPoints)o.visible=false});
   const skel=new THREE.Skeleton(bones);ch.root.add(sm);sm.bind(skel);
   const mhw=c.aiOutfit&&c.aiOutfit!=='own';if(mhw)this.wear(ch,sm,ge,s);
+  // 頭のしん：顔の面と髪のあいだのすき間から、頭の中（面の裏側）が見えないよう、内側を肌色の丸い形で埋める（頭の骨について動く）
+  if(this.rig.skull){const K=this.rig.skull,NT=K.nt,NP=K.np,c=K.c,pos=[],col=[],idx=[],sk=hex(c.aiSkin||AI_DEF.aiSkin),tk=[sk[0]/DISP.skin[0],sk[1]/DISP.skin[1],sk[2]/DISP.skin[2]];
+    for(let i=0;i<NT;i++){const t=Math.PI*i/(NT-1);for(let j=0;j<NP;j++){const p=2*Math.PI*j/NP,r=K.r[i*NP+j];pos.push((c[0]+r*Math.sin(t)*Math.sin(p))*s,(c[1]+r*Math.cos(t))*s,(c[2]+r*Math.sin(t)*Math.cos(p))*s);const q=(i*NP+j)*3;col.push(...[0,1,2].map(k=>Math.pow(Math.min(255,K.col[q+k]*tk[k])/255,2.2)))}}
+    for(let i=0;i<NT-1;i++)for(let j=0;j<NP;j++){const a=i*NP+j,b=i*NP+(j+1)%NP,d=(i+1)*NP+j,e=(i+1)*NP+(j+1)%NP;idx.push(a,d,b,b,d,e)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0}));ch.root.updateMatrixWorld(true);m.applyMatrix4(hb.matrixWorld.clone().invert().multiply(ch.root.matrixWorld));hb.add(m);ch.aiSkull=m}
   // 立体の小物を、骨がモデルの形に合っているこの姿勢のうちに取り付ける
   ch.aiX=[];const R0=new THREE.Group();ch.root.add(R0);R0.scale.setScalar(s);R0.updateMatrixWorld(true);
   if(!mhw&&c.aiShoe&&c.aiShoe!=='none'&&this.rig.feet)for(const S of['L','R']){const parts=this.mkFoot(S,c.aiShoe,c.aiShoeC||AI_DEF.aiShoeC,s,skel,sm.bindMatrix);

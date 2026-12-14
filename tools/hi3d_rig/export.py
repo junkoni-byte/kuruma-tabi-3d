@@ -52,5 +52,6 @@ r['skirt']={'c':c0.tolist(),'ys':ys.tolist(),'r':np.round(dr,4).tolist(),'body':
 print('skirt waist r',dr[0].min().round(3),dr[0].max().round(3),'hip',dr[12].min().round(3),dr[12].max().round(3))
 r['flip']=[int(t) for t in np.where(np.load('flip.npy'))[0]]
 r['zrm']=[int(t) for t in np.load('zrm.npy')]   # 重なって画面でちらつく（ギザギザに見える）面   # 表裏が逆になっている三角形（向きを直す）
+r['hflat']=np.load('hflat.npy').tolist() if __import__('os').path.exists('hflat.npy') else []   # 顔にぴったり重なる髪の内側の面（顔のふちから見えて、すき間のように見える）
 json.dump(r,open('hi3d_rig.json','w'))
 np.save('face_frame.npy',np.r_[M,Rv,Uv])
