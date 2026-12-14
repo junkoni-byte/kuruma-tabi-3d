@@ -98,9 +98,9 @@ const xTut=document.createElement('div');xTut.style.cssText='position:fixed;left
 xTut.innerHTML='<span id="tutN" style="font-size:11px;opacity:.7;white-space:nowrap"></span><span id="tutT"></span><button id="tutX" style="margin-left:6px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:4px 6px">×</button>';document.body.appendChild(xTut);
 xTut.querySelector('#tutX').onclick=()=>{S.tut2=1;xTut.style.display='none';G.save();G.toast('チュートリアルを終わりにしました')};
 const TUT=[
- {t:()=>TOUCH?'🚐 右のスライドを上へ動かして、走り出してみよう':'🚐 W キー（↑）で走り出してみよう',ok:()=>G.mode==='drive'&&Math.abs(G.CAR.vx)>3},
+ {t:()=>TOUCH?'🚐 左のスティックを上へ倒して、走り出してみよう':'🚐 W キー（↑）で走り出してみよう',ok:()=>G.mode==='drive'&&Math.abs(G.CAR.vx)>3},
  {t:()=>TOUCH?'↔ 左のスティックを左右に倒して、曲がってみよう':'↔ A / D キー（← →）で、曲がってみよう',ok:()=>{const nw=performance.now()/1000;if(Math.abs(G.CAR.steer)>.12)tutA+=Math.min(.25,nw-(tutS||nw));tutS=nw;return tutA>1}},
- {t:()=>TOUCH?'🛑 スライドを「0」まで下げて、止まってみよう':'🛑 W を離して S キー（↓）で、止まってみよう',ok:()=>Math.abs(G.CAR.vx)<.6},
+ {t:()=>TOUCH?'🛑 スティックを下へ倒して、止まってみよう':'🛑 W を離して S キー（↓）で、止まってみよう',ok:()=>Math.abs(G.CAR.vx)<.6},
  {t:()=>TOUCH?'🚪 右上の「降りる」で、車を降りてみよう':'🚪 F キー（右上の「降りる」）で、車を降りてみよう',ok:()=>G.mode==='walk'},
  {t:()=>'🛋 車の横のスライドドアに近づいて、'+(TOUCH?'ボタンで':'E キーで')+'ドアを開け、車内に入ってみよう',ok:()=>G.mode==='inside'},
  {t:()=>'🛏 車内を歩いて、ベッドやキッチンに近づき、'+(TOUCH?'ボタン':'E キー')+'で使ってみよう',ok:()=>G.mode==='inside'&&G.inSpot&&!G.inSpot.free}];
@@ -396,7 +396,7 @@ function birdUpdate(dt,t){for(const b of BIRDS){b.a+=b.sp*dt;const x=b.cx+Math.c
 const bar=(v,c)=>`<div class="b"><i style="width:${clamp(v,0,100)}%;background:${v<20?'#ff5a4d':c}"></i></div>`;
 const TITLES=['旅のはじまり','ドライブ好き','丘の案内人','車中泊の達人','丘のまちマスター'];
 const lv=()=>1+Math.floor(Math.sqrt(S.xp/120));
-function statDraw(){const g=(ic,tt,v,c)=>`<span class="g" title="${tt}">${ic}${bar(v,c)}</span>`;
+function statDraw(){const g=(ic,tt,v,c)=>`<span class="g n" title="${tt}">${ic}<em style="color:${v<20?'#ff7a6b':'inherit'}">${Math.round(clamp(v,0,100))}</em></span>`;   // グラフではなく数字で
   xStat.innerHTML=`<div class="row"><b>¥${S.money.toLocaleString()}</b><span class="lv" title="${TITLES[Math.min(lv()-1,4)]}">Lv.${lv()}</span>${g('⛽','燃料',S.fuel,'#ffb347')}${g('🍙','満腹',S.food,'#8fd17f')}${g('⚡','元気',S.energy,'#6ec3ff')}</div>`}
 const Q=[
   {id:'go',t:'車に乗って走り出そう',g:()=>S.dist>60||!!S.firstArr,r:[50,300]},
@@ -1024,7 +1024,7 @@ function newGame(){const keep={quality:S.quality,vol:S.vol,tut1:S.tut1};   /* �
   {const q=G.roadAt(.985,1,-1.8);Object.assign(CAR,{x:q.x,z:q.z,yaw:q.yaw});CAR.y=groundY(q.x,q.z);W.x=q.x;W.z=q.z;W.y=CAR.y;W.yaw=q.yaw}
   soundOn();
   xT.style.display='none';G.closeCreator();G.enterCar();S.started=true;S.time=7;S.slot=0;S.slotPlace=null;statDraw();qDraw();
-  setTimeout(()=>{if(!S.tut1)setTimeout(()=>{if(!S.tut1&&!menuOpen){S.tut1=1;rules(true)}},3600);showTitle('くるま旅日和','1日目・朝　丘のまちへ',3200);G.toast(TOUCH?'右のスライドを上げて、走り出そう（下げると止まる）':'W で進む・離すと ゆっくり止まる・S でブレーキ・A/D でハンドル')},700)}
+  setTimeout(()=>{if(!S.tut1)setTimeout(()=>{if(!S.tut1&&!menuOpen){S.tut1=1;rules(true)}},3600);showTitle('くるま旅日和','1日目・朝　丘のまちへ',3200);G.toast(TOUCH?'左のスティックを上へ倒すと走り、下へ倒すと止まります':'W で進む・離すと ゆっくり止まる・S でブレーキ・A/D でハンドル')},700)}
 function cont(){if(S.car){Object.assign(CAR,{x:S.car.x,z:S.car.z,yaw:S.car.yaw,vx:0,vy:0,r:0});CAR.y=terrH(CAR.x,CAR.z)}const[a,b]=G.doorPoint();W.x=a;W.z=b;W.y=groundY(a,b);W.yaw=CAR.yaw;xT.style.display='none';G.closeCreator();soundOn();G.toast('おかえりなさい！ 旅のつづきを楽しもう')}
 G.hooks.start=toTitle;
 let tA=0;
@@ -1125,5 +1125,32 @@ const hudL=document.createElement('div');hudL.id='hudL';document.body.appendChil
 function layTick(){for(const id of['tl','xStat','xQ','xPet']){const e=document.getElementById(id);if(e&&e.parentNode!==hudL)hudL.appendChild(e)}
   const on=['walk','drive','inside'].includes(G.mode)&&!document.getElementById('hud').classList.contains('hide');hudL.style.display=on?'flex':'none';const tl=document.getElementById('tl');if(tl)tl.style.display=on?'':'none'}
 setInterval(layTick,400);
+
+/* ================= 画面の表示をすっきりと：メッセージは画面の上にまとめ、数字の小さな窓は画面の端へ ================= */
+{const st=document.createElement('style');st.textContent=`
+#xTop{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;max-width:min(540px,50vw);width:max-content}
+#xTop>*{position:static!important;transform:none!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;max-width:100%!important}
+#xTop #toast{font-size:13px!important;padding:4px 12px!important;border-radius:12px;background:rgba(18,22,30,.82);white-space:normal}
+#xTop #toast:not(.show){display:none}
+#xTop #xTut{font-size:12.5px!important;padding:4px 6px 4px 10px!important;pointer-events:auto}
+#xTop #xNav{font-size:12px!important;padding:3px 10px 3px 4px!important;pointer-events:auto}#xTop #xNav .ar{width:24px!important;height:24px!important}#xTop #xNav .ar svg{width:16px!important;height:16px!important}
+#xTop #xHud{gap:6px!important;padding:3px 10px;border-radius:12px;background:rgba(10,20,30,.55);text-shadow:none!important}#xTop #xHud svg{width:24px!important;height:24px!important;filter:none!important}
+#xTop #xHud>div{display:flex;align-items:baseline;gap:8px}#xTop #xHud .big{font-size:15px!important}#xTop #xHud .big small{font-size:11px!important}#xTop #xHud .sub{font-size:12px!important;margin:0!important}#xTop #xHud .rest{display:none!important}
+#xTop #xB{padding:5px 14px!important;font-size:13px!important}#xTop #xB *{font-size:inherit!important}
+#xEv{display:none;font-size:12px;padding:4px 12px;border-radius:12px;background:rgba(18,22,30,.82);color:#fff;text-align:center}
+#xCine .ttl{bottom:auto!important;top:calc(9vh + 8px)}#xCine .ttl b{font-size:min(5vw,30px)!important}#xCine .ttl span{font-size:min(3vw,14px)!important}
+/* 状態の窓：数字だけの小さな1行 */
+#xStat{min-width:0!important;font-size:11px!important;padding:3px 8px!important;left:6px!important;top:6px!important}
+#xStat .g.n{display:inline-flex;align-items:center;gap:2px;margin-left:6px}#xStat .g.n em{font-style:normal;font-weight:bold}
+#xPet{font-size:10.5px!important;min-width:0!important;padding:4px 8px!important}#xPet .pn{display:inline-block;margin-right:8px}
+/* 速さの窓：数字だけ、小さく右下のすみへ */
+#meter{right:6px!important;bottom:6px!important;min-width:0!important;padding:4px 10px!important}#meter .spd{font-size:24px!important}#meter .u{font-size:10px!important}#meter .rpm{display:none!important}#meter .sub{font-size:10px!important;margin-top:1px!important}
+body.lefty #meter{left:6px!important;right:auto!important}
+/* アクセルのスライドは使わない（運転はスティックで） */
+#gas{display:none!important}`;document.head.appendChild(st)}
+function topStack(){let t=document.getElementById('xTop');if(!t){t=document.createElement('div');t.id='xTop';document.body.appendChild(t)}
+  if(!document.getElementById('xEv')){const e=document.createElement('div');e.id='xEv';t.appendChild(e)}
+  for(const id of['xB','xTut','toast','xEv','xNav','xHud']){const e=document.getElementById(id)||(id==='xTut'?xTut:null);if(e&&e.parentNode!==t)t.appendChild(e)}}
+xTut.id='xTut';topStack();setInterval(topStack,1500);   /* あとから作られる案内（ナビなど）も上の列へ入れる */
 window.__plus={rules,useSlot,canSlot,tripScore,tripEnd,actualWx,dlog,diaryMenu,diaryCanvas,arriveFx,showTitle,slotNext,SLOT_N,siteAt,sitePlan,forecast,WX,setWx,IA,PUMP,S,env,NPC,ANIM,shop,sleepCar,photo,fishStart,fishHit,get fishing(){return fishing},fishUpdate,fishPress,catchCard,fishStop,setHold:v=>{fishHold=v},interact,get cur(){return curIA},pauseMenu,closeMenu,newGame,cont,applyQuality,Q,fade,envUpdate,setVol,SND:G.SND,menu,banner,addXp,qCheck,statDraw,pay,sfx};
 import('./drive.js').catch(e=>console.warn('drive',e));

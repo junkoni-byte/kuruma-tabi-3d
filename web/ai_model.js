@@ -152,7 +152,7 @@ AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Objec
     // 1. もとの部分の色を変える
     if(cl===1||cl===0){if(!same('aiSkin')){r*=sk[0]/DISP.skin[0];g*=sk[1]/DISP.skin[1];b*=sk[2]/DISP.skin[2]}}
     else if(cl===2){if(!same('aiHairC')){const k=Math.min(1.6,L/Lr[2])*Lr[2]/LUM(DISP.hair)*1.8;r=hc[0]*k;g=hc[1]*k;b=hc[2]*k}}
-    else if(c.aiBare&&(cl===3||cl===4||(cl===2&&bo!==2&&bo!==3&&y<.8&&L<45))){const k=Math.max(.75,Math.min(1.05,.88+.25*(L/Lr[cl]-1)));r=sk[0]*k*.97;g=sk[1]*k*.94;b=sk[2]*k*.94}
+    else if(c.aiBare&&(cl===3||cl===4||(cl===2&&bo!==2&&bo!==3&&y<.8&&L<60))){const k=Math.max(.9,Math.min(1.02,.96+.12*(L/Lr[cl===2?3:cl]-1)));r=MEAN.skin[0]*sk[0]/DISP.skin[0]*k;g=MEAN.skin[1]*sk[1]/DISP.skin[1]*k;b=MEAN.skin[2]*sk[2]/DISP.skin[2]*k}   /* まわりの肌と同じ色味にそろえる */
     else if(cl===3){if(o.aiTop==='orig'&&!same('aiTopC')){const k=Math.min(2.2,.35+L/Lr[3]*.65);r=tc[0]*k;g=tc[1]*k;b=tc[2]*k}}
     else if(cl===4){if(o.aiBtm==='orig'&&!same('aiBtmC')){const k=Math.min(2,L/Lr[4]);r=bc[0]*k;g=bc[1]*k;b=bc[2]*k}}
     else if(cl===5){if(!same('aiIris')){const[h0,s0,v0]=hue([r,g,b]);if(s0>.15)[r,g,b]=hsv2(ih,s0,v0)}}
@@ -375,11 +375,18 @@ AIM.wear=function(ch,sm,ge,s){const root=ch.root;root.updateMatrixWorld(true);le
       for(let i=-2;i<=2&&!hit;i++)for(let j=-2;j<=2&&!hit;j++)for(let k=-2;k<=2&&!hit;k++){const L=GG.get((cx+i)+','+(cy+j)+','+(cz+k));if(!L)continue;for(let q=0;q<L.length;q+=3){const dx=L[q]-x,dy=L[q+1]-y,dz=L[q+2]-z,d2=dx*dx+dy*dy+dz*dz;if(d2>=L2)continue;const dn=dx*nx+dy*ny+dz*nz;if(d2-dn*dn<tl2){hit=true;break}if(dn<-.004*s/1.6){if(dy>.008*s/1.6)ab=1;else if(dy<-.008*s/1.6)be=1;else{hit=true;break}if(ab&&be){hit=true;break}}}}   // 胸などが服を突き抜けている所（上にも下にも服がある所）も消す。服のすその下は消さない   // 体の点の真上（法線の向き）に服があるときだけ（服のすその外は消さない）
       if(hit)cover[h]=1}}
   // 帯やスカートなど形の決まった服は、このモデルの胴まわり（胸のふくらみも）より少し大きくなるよう、横と前後に広げる
-  for(const o of rig){if(!o.userData.fit||!o.geometry)continue;o.updateMatrixWorld(true);o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,inv=o.matrixWorld.clone().invert(),p=new V();let sx=1,sz=1;
-    const r0x=Math.max(Math.abs(bb.min.x),Math.abs(bb.max.x)),r0z=Math.max(Math.abs(bb.min.z),Math.abs(bb.max.z));
-    for(let h=0;h<NA;h++){if(!tor[h]&&!orig[h])continue;p.set(A.getX(h),A.getY(h),A.getZ(h)).applyMatrix4(sm.matrixWorld).applyMatrix4(inv);if(p.y<bb.min.y||p.y>bb.min.y+(bb.max.y-bb.min.y)*.55)continue;   // 下半分で測る（上のふちが胸にかかっても、帯が大きくなりすぎないように）
-      sx=Math.max(sx,(Math.abs(p.x)+.008)/r0x);sz=Math.max(sz,(Math.abs(p.z)+.008)/r0z)}
-    o.scale.x*=Math.min(sx,1.8);o.scale.z*=Math.min(sz,1.8)}
+  // 帯・スカート・浴衣のすそなど形の決まった服は、その高さにある体（胴・お尻・太もも・すね）がすっぽり入るよう、高さごとに測って横と前後に広げる
+  for(const o of rig){if(!o.userData.fit||!o.geometry)continue;o.updateMatrixWorld(true);const G_=o.geometry.attributes.position,NB=12,bb=(o.geometry.computeBoundingBox(),o.geometry.boundingBox),rx=new Float32Array(NB),rz=new Float32Array(NB),bin=y=>Math.max(0,Math.min(NB-1,Math.floor((y-bb.min.y)/(bb.max.y-bb.min.y+1e-6)*NB)));
+    for(let k=0;k<G_.count;k++){const b=bin(G_.getY(k));rx[b]=Math.max(rx[b],Math.abs(G_.getX(k)));rz[b]=Math.max(rz[b],Math.abs(G_.getZ(k)))}
+    for(let b=0;b<NB;b++){if(!rx[b]){rx[b]=rx[Math.max(0,b-1)]||.1;rz[b]=rz[Math.max(0,b-1)]||.1}}
+    const inv=o.matrixWorld.clone().invert(),p=new V(),U2=ge.attributes.uv,pts=[];let sc=1;
+    for(let h=0;h<NA;h++){if(hd[h])continue;if(R){const px=Math.min(RW-1,Math.max(0,Math.floor(U2.getX(h)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U2.getY(h)*RH))),v0=R.data[(py*RW+px)*4],bo=v0&31;if((bo>=4&&bo<=11)||(v0>>5)===2)continue}   // 腕と髪は測らない
+      p.set(A.getX(h),A.getY(h),A.getZ(h)).applyMatrix4(sm.matrixWorld).applyMatrix4(inv);if(p.y<bb.min.y||p.y>bb.max.y)continue;pts.push(p.x,p.y,p.z)}
+    // 体の中心に合わせて服の位置をずらしてから、はみ出さない大きさを求める
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let k=0;k<pts.length;k+=3){x0=Math.min(x0,pts[k]);x1=Math.max(x1,pts[k]);z0=Math.min(z0,pts[k+2]);z1=Math.max(z1,pts[k+2])}
+    const cx=pts.length?(x0+x1)/2:0,cz=pts.length?(z0+z1)/2:0;for(let k=0;k<pts.length;k+=3){const b=bin(pts[k+1]),q=Math.hypot((pts[k]-cx)/rx[b],(pts[k+2]-cz)/rz[b]);if(q>sc)sc=q}
+    const off=new V(cx,0,cz).multiply(o.scale).applyQuaternion(o.quaternion);o.position.add(off);
+    sc=Math.min(sc*1.03,1.6);o.scale.x*=sc;o.scale.z*=sc}
   for(const o of rig){o.visible=true;let p=o.parent;while(p&&p!==root){p.visible=true;p=p.parent}}
   // 服で隠れる体の面は描かない（同じ位置の頂点はまとめて判定）
   {const ix=ge.index.array,keep=[];for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],c=ix[t+2];if(cover[a]&&cover[b]&&cover[c])continue;keep.push(a,b,c)}ge.setIndex(keep)}

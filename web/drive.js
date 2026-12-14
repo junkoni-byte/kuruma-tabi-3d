@@ -93,13 +93,13 @@ const st=document.createElement('style');st.textContent=`#xPet{position:fixed;le
 @media(max-width:720px){#xPet{top:150px;min-width:140px;font-size:10px}}`;document.head.appendChild(st);
 const xPet=document.createElement('div');xPet.id='xPet';document.body.appendChild(xPet);
 {const bd=document.getElementById('bDress');if(bd){const b=document.createElement('button');b.id='bPet';b.textContent='ペット';bd.parentNode.insertBefore(b,bd);b.onclick=()=>{if(['walk','drive','inside'].includes(G.mode))petMenu()};const r=document.createElement('button');r.id='bRadio';r.textContent='ラジオ';bd.parentNode.insertBefore(r,bd);r.onclick=()=>{if(['drive','inside'].includes(G.mode))radioMenu();else if(G.mode==='walk')G.toast('ラジオは車の中で聴けます')}}}
-let hudT=0;function hud(){const P=petState(),T=pet?PETS[P.type]:null,show=['walk','drive','inside'].includes(G.mode)&&(T||job||evLine);xPet.style.display=show?'block':'none';if(!show)return;
-  const bar=(l,v,c)=>`<div>${l}</div><div class="b"><i style="width:${Math.round(v)}%;background:${v<22?'#ff6b5a':c}"></i></div>`;
-  xPet.innerHTML=(T?`<b>${T.emo} ${P.name}</b>`+bar('なかよし',P.bond,'#ff9ecb')+bar('おなか',P.food,'#ffc061')+(T.walk?bar('さんぽ',P.walk,'#8fd97a'):'')+bar('のりごこち',P.comfort,'#7ac7ff'):'')+(job?`<div class="ev">📦 ${job.name}へ配達中（${job.free?'期限なし':'きょうの夜まで'}）</div>`:'')+(evLine?`<div class="ev">${evLine}</div>`:'')}
+let hudT=0;function hud(){const P=petState(),T=pet?PETS[P.type]:null,show=['walk','drive','inside'].includes(G.mode)&&(T||job);{const e=document.getElementById('xEv');if(e)e.style.display=evLine&&['walk','drive','inside'].includes(G.mode)?'block':'none'}xPet.style.display=show?'block':'none';if(!show)return;
+  const bar=(l,v,c)=>`<span class="pn">${l} <b style="color:${v<22?'#ff6b5a':c}">${Math.round(v)}</b></span>`;   // グラフではなく数字で
+  xPet.innerHTML=(T?`<b>${T.emo} ${P.name}</b>`+bar('なかよし',P.bond,'#ff9ecb')+bar('おなか',P.food,'#ffc061')+(T.walk?bar('さんぽ',P.walk,'#8fd97a'):'')+bar('のりごこち',P.comfort,'#7ac7ff'):'')+(job?`<div class="ev">📦 ${job.name}へ配達中（${job.free?'期限なし':'きょうの夜まで'}）</div>`:'')}
 
 /* ================= ドライブ中のイベント ================= */
 const now=()=>S.day*24+S.time;let evT=35,evLine='',evLineT=0,job=null,offer=null,stand=null,zone=null,photoBonus=0,xrAcc={},lastP=null;
-const line=(s,t=14)=>{evLine=s;evLineT=t;hud()};
+const line=(s,t=14)=>{evLine=s;evLineT=t;hud();const e=document.getElementById('xEv');if(e){e.textContent=s;e.style.display=s?'block':'none'}};
 function ahead(n){const q=roadQ(CAR.x,CAR.z);if(q.i<0||q.d>8)return null;const RP=G.RP,RN=G.RN,p=RP[q.i],fw=(p.tx*Math.sin(CAR.yaw)+p.tz*Math.cos(CAR.yaw))>=0?1:-1,i=((q.i+fw*n)%RN+RN)%RN,a=RP[i],yaw=Math.atan2(a.tx,a.tz)+(fw<0?Math.PI:0);return{i,a,yaw,fw}}
 function mkStand(){const A=ahead(45);if(!A)return false;const o=toWorld(A.a.hw+4.2,0,A.yaw),x=A.a.x+o[0],z=A.a.z+o[1];for(const p of POI)if(Math.hypot(x-p.x,z-p.z)<p.r+12)return false;
   const g=G.grp(x,z,A.yaw-Math.PI/2),W_=G.MAT.wood,WD=G.MAT.woodD,bx=(w,h,dd,m,px,py,pz,c=true)=>G.box(w,h,dd,m,px,py,pz,g,c);
