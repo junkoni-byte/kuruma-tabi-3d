@@ -89,8 +89,25 @@ chestS=((DE[:,bi['spine']]<0.012)&(y<0.80)&(u[:,2]>0))|((u[:,2]>0)&(y>0.69)&(y<0
 print('chest not hair',(hair&chestS).sum());hair&=~chestS
 armd=np.min([D[:,bi[n]]-{'sh':.034,'el':.028,'wr':.03}[n[:2]] for n in ['shL','elL','wrL','shR','elR','wrR']],axis=0)
 hair&=armd>0.012
-for v in np.where(hair)[0]:
-    W[v]=0;W[v,bi['head']]=wh[v];W[v,bi['neck']]=(1-wh[v])*0.75;W[v,bi['spine']]=(1-wh[v])*0.25
+# 頭・首・髪の重みは、場所だけで決まるなめらかな場にする（境目でギザギザに裂けないように）
+from scipy.sparse import diags as _dg
+def sstep(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
+Aj=coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),shape=(M,M)).tocsr();Aj.data[:]=1;Dj=_dg(1/np.maximum(Aj.sum(1).A1,1))
+d_=y+0.3*u[:,2]                      # あごの下からうなじへ向かう、少し前下がりの面
+g=hair.astype(float)
+g*=np.where(y<0.82,sstep(0.004,0.03,np.minimum(DE[:,bi['spine']],DE[:,bi['hips']])),1)   # 肩・胸・背中に乗っている髪は体について動く
+for _ in range(6):g=0.5*g+0.5*(Dj@(Aj@g))
+f_in=sstep(0.80,0.845,d_);f_out=sstep(0.66,0.87,d_)
+wh=f_in+(f_out-f_in)*g
+wh[np.isin(lab,ARMB)]=f_in[np.isin(lab,ARMB)]
+for _ in range(4):
+    w2=Dj@(Aj@wh);m_=(d_>0.6)&(d_<0.9);wh[m_]=0.5*wh[m_]+0.5*w2[m_]
+wh[d_>=0.9]=1
+hI=bi['head'];R_=W.copy();R_[:,hI]=0;rs=R_.sum(1);z_=rs<1e-6;R_[z_]=0;R_[z_,bi['neck']]=1;R_/=R_.sum(1,keepdims=True)
+# 髪で頭より下にある部分は、残りを首と背骨で分ける
+hn=sstep(0.72,0.80,d_);hm=hair&~np.isin(lab,ARMB)
+R_[hm]=0;R_[hm,bi['neck']]=hn[hm];R_[hm,bi['spine']]=1-hn[hm]
+W=R_*(1-wh)[:,None];W[:,hI]+=wh
 print('hair verts',hair.sum())
 # top-4, quantize
 idx=np.argsort(-W,1)[:,:4];ww=np.take_along_axis(W,idx,1);ww/=ww.sum(1,keepdims=True)
