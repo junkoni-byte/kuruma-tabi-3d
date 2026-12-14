@@ -82,7 +82,8 @@ const Grade={uniforms:{tDiffuse:{value:null},sat:{value:1.1},vig:{value:.3},tint
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'uniform sampler2D tDiffuse;uniform float sat,vig;uniform vec3 tint;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.299,.587,.114));vec3 k=clamp(mix(vec3(l),c.rgb,sat),0.,1.);k=mix(k,k*k*(3.-2.*k),.3)*tint;vec2 d=vUv-.5;k*=1.-vig*smoothstep(.2,.9,dot(d,d)*2.2);gl_FragColor=vec4(k,c.a);}'};
 function mkComposer(){try{const rt=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:S.quality==='high'?4:2});composer=new EffectComposer(R,rt);composer.addPass(new RenderPass(scene,cam));
-  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.32,.65,1.0);composer.addPass(bloom);composer.addPass(new OutputPass());grade=new ShaderPass(Grade);composer.addPass(grade)}catch(e){console.warn(e);composer=null}}
+  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.22,.45,1.0);   // ブルームはひかえめにして、白飛びを防ぐ
+  composer.addPass(bloom);composer.addPass(new OutputPass());grade=new ShaderPass(Grade);composer.addPass(grade)}catch(e){console.warn(e);composer=null}}
 const QN={low:'軽い',mid:'標準',high:'きれい'};
 let grass=null;
 function applyQuality(){const q=S.quality;const pr=q==='low'?1:Math.min(devicePixelRatio,q==='mid'?1.5:2);R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight);
@@ -90,6 +91,33 @@ function applyQuality(){const q=S.quality;const pr=q==='low'?1:Math.min(devicePi
   if(q==='low'){if(composer){composer.dispose&&composer.dispose();composer=null}}else{if(composer){composer.dispose&&composer.dispose()}mkComposer();if(composer){composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight)}}
   if(grass)grass.geometry.instanceCount=q==='low'?14000:q==='mid'?40000:80000}
 addEventListener('resize',()=>{if(composer)composer.setSize(innerWidth,innerHeight)});
+// 画質の自動調整：重くて1秒に28コマを下回る状態が3秒続いたら画質を1段下げる。軽くなって55コマ以上が10秒続いたら、
+// 自分で選んだ画質までもどす（変えるのは10秒以上あけて）。メニューで選んだ画質より上げることはない
+// はじめての旅のチュートリアル：実際に動かして覚える。いちどに1つだけ出して、できたら次へ（右の×でいつでもやめられる）
+const xTut=document.createElement('div');xTut.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:10px;background:rgba(18,22,30,.9);color:#fff;border:2px solid #ffb43a;border-radius:14px;padding:8px 10px 8px 14px;font-size:14px;max-width:min(560px,92vw);box-shadow:0 3px 14px rgba(0,0,0,.35)';
+xTut.innerHTML='<span id="tutN" style="font-size:11px;opacity:.7;white-space:nowrap"></span><span id="tutT"></span><button id="tutX" style="margin-left:6px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:4px 6px">×</button>';document.body.appendChild(xTut);
+xTut.querySelector('#tutX').onclick=()=>{S.tut2=1;xTut.style.display='none';G.save();G.toast('チュートリアルを終わりにしました')};
+const TUT=[
+ {t:()=>TOUCH?'🚐 右のスライドを上へ動かして、走り出してみよう':'🚐 W キー（↑）で走り出してみよう',ok:()=>G.mode==='drive'&&Math.abs(G.CAR.vx)>3},
+ {t:()=>TOUCH?'↔ 左のスティックを左右に倒して、曲がってみよう':'↔ A / D キー（← →）で、曲がってみよう',ok:()=>{const nw=performance.now()/1000;if(Math.abs(G.CAR.steer)>.12)tutA+=Math.min(.25,nw-(tutS||nw));tutS=nw;return tutA>1}},
+ {t:()=>TOUCH?'🛑 スライドを「0」まで下げて、止まってみよう':'🛑 W を離して S キー（↓）で、止まってみよう',ok:()=>Math.abs(G.CAR.vx)<.6},
+ {t:()=>TOUCH?'🚪 右上の「降りる」で、車を降りてみよう':'🚪 F キー（右上の「降りる」）で、車を降りてみよう',ok:()=>G.mode==='walk'},
+ {t:()=>'🛋 車の横のスライドドアに近づいて、'+(TOUCH?'ボタンで':'E キーで')+'ドアを開け、車内に入ってみよう',ok:()=>G.mode==='inside'},
+ {t:()=>'🛏 車内を歩いて、ベッドやキッチンに近づき、'+(TOUCH?'ボタン':'E キー')+'で使ってみよう',ok:()=>G.mode==='inside'&&G.inSpot&&!G.inSpot.free}];
+let tutI=0,tutA=0,tutWait=0,tutP=0,tutS=0;
+function tutUpdate(rdt,playing){if(S.tut2||!playing||!rdt){if(xTut.style.display!=='none'&&(S.tut2||!playing))xTut.style.display='none';return}
+  if(menuOpen||busy){xTut.style.display='none';return}const nw=performance.now()/1000;tutWait+=tutP?Math.min(nw-tutP,1):0;tutP=nw;if(tutWait<4)return;
+  if(tutI>=TUT.length){S.tut2=1;xTut.style.display='none';G.save();G.toast('🎉 これで基本の操作はばっちり！ 丘のまちの旅を楽しんでね');return}
+  const T=TUT[tutI];xTut.style.display='flex';xTut.querySelector('#tutN').textContent=(tutI+1)+' / '+TUT.length;const tx=T.t();if(xTut.querySelector('#tutT').textContent!==tx)xTut.querySelector('#tutT').textContent=tx;
+  if(T.ok(rdt)){tutI++;tutA=0;tutWait=3.2;sfx.ui&&sfx.ui();if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}}}
+let aqT=0,aqLow=0,aqHi=0,aqF=0,aqN=0;const QL=['low','mid','high'];
+let aqP=0;
+function autoQ(rdt,playing){const nw=performance.now()/1000,rd=aqP?Math.min(nw-aqP,2):0;aqP=nw;if(!playing||!rd||document.hidden)return;aqT+=rd;aqF+=rd;aqN++;if(aqF<1)return;const fps=aqN/aqF;aqF=0;aqN=0;   // 時間は実際の時計で測る（1コマの時間に上限をつけた値では、重いときの速さがわからない）
+  if(S.qAuto===false)return;
+  const want=S.qUser||S.quality,ci=QL.indexOf(S.quality),wi=QL.indexOf(want);aqLow=fps<28?aqLow+1:0;aqHi=fps>55?aqHi+1:0;
+  if(aqT<10)return;
+  if(aqLow>=3&&ci>0){S.quality=QL[ci-1];applyQuality();aqT=0;aqLow=0;G.toast('動きが重いので、画質を「'+QN[S.quality]+'」に下げました')}
+  else if(aqHi>=10&&ci<wi){S.quality=QL[ci+1];applyQuality();aqT=0;aqHi=0}}
 
 /* ================= sky dome + day cycle ================= */
 const skyU={map:{value:null},sunD:{value:new THREE.Vector3(0,1,0)},rot:{value:0},day:{value:1},night:{value:0},hor:{value:new THREE.Color()},zen:{value:new THREE.Color()},cloudC:{value:new THREE.Color()},sunC:{value:new THREE.Color()},fogC:{value:new THREE.Color()},time:U.time,has:{value:0},ov:{value:0},greyC:{value:new THREE.Color(.6,.64,.68)}};
@@ -126,7 +154,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(5200,48,24),new THREE.ShaderMa
   }`}));
 sky.frustumCulled=false;sky.renderOrder=-10;scene.add(sky);
 const C=(h)=>new THREE.Color(h);
-const KC={dayFog:C('#c9d8e6'),duskHor:C('#ff9d5c'),duskZen:C('#3b4f8f'),nightHor:C('#0d1830'),nightZen:C('#02050d'),duskCloud:C('#ffb48c'),nightCloud:C('#1a2030'),sunLow:C('#ff8a45'),sunHi:C('#fff4e5'),moon:C('#8fa8ff'),hemiD:C('#cfe3ff'),hemiN:C('#27345c'),nightFog:C('#0b1322')};
+const KC={dayFog:C('#c9d8e6'),duskHor:C('#ff9d5c'),duskZen:C('#3b4f8f'),nightHor:C('#0d1830'),nightZen:C('#02050d'),duskCloud:C('#ffb48c'),nightCloud:C('#1a2030'),sunLow:C('#ff8a45'),sunHi:C('#fff4e5'),moon:C('#8fa8ff'),hemiD:C('#cfe3ff'),hemiN:C('#27345c'),nightFog:C('#0b1322'),mornFog:C('#d6d0e2'),eveFog:C('#e8b98c'),hemiMorn:C('#a7b0e6')};
 const tmpC=new THREE.Color(),tmpC2=new THREE.Color();
 const env={e:50,dark:false,day:1,night:0};
 const lamps=[];
@@ -135,16 +163,18 @@ function envUpdate(){
   const h=S.time,e=sunElev(h);env.e=e;const day=sstep(1,13,e),night=1-sstep(-11,-2,e);env.day=day;env.night=night;env.dark=e<2.5;
   const az=Math.PI+(h-12)/24*Math.PI*2,er=Math.max(e,-3)*Math.PI/180;
   const sd=skyU.sunD.value.set(Math.cos(er)*Math.sin(az),Math.sin(er),Math.cos(er)*Math.cos(az)).normalize();
-  if(e>-3.5){sunDir.set(sd.x,Math.max(sd.y,.06),sd.z).normalize();sun.intensity=3.1*sstep(-3.5,16,e);sun.color.copy(KC.sunLow).lerp(KC.sunHi,sstep(2,28,e))}
+  if(e>-3.5){sunDir.set(sd.x,Math.max(sd.y,.06),sd.z).normalize();sun.intensity=3.1*sstep(-3.5,16,e);sun.color.copy(KC.sunLow).lerp(KC.sunHi,sstep(5,38,e))}   // 朝夕の低い太陽は、はっきりした金色に
   else{sunDir.set(-.45,.62,.5).normalize();sun.intensity=1.15*sstep(-3.5,-10,e);sun.color.copy(KC.moon)}
   skyU.sunC.value.copy(KC.sunLow).lerp(KC.sunHi,sstep(4,30,e));skyU.day.value=day;skyU.night.value=night;
   skyU.hor.value.copy(KC.duskHor).lerp(KC.nightHor,night);skyU.zen.value.copy(KC.duskZen).lerp(KC.nightZen,night);skyU.cloudC.value.copy(KC.duskCloud).lerp(KC.nightCloud,night);
   skyU.rot.value=.593-(Math.atan2(sd.z,sd.x)/6.2831853+.5);
-  tmpC.copy(KC.duskHor).multiplyScalar(.75).lerp(KC.nightFog,night).lerp(KC.dayFog,day);scene.fog.color.copy(tmpC);skyU.fogC.value.copy(tmpC);
-  scene.fog.near=lerp(120,300,day);scene.fog.far=lerp(1800,3800,day);
-  hemi.intensity=lerp(.46,1,sstep(-8,12,e));hemi.color.copy(KC.hemiN).lerp(KC.hemiD,sstep(-8,10,e));
+    // 空気の厚み：遠くの丘ほど青白くかすむ（昼でも少し）。朝は淡いもや、夕方は金色のかすみ
+  const low=sstep(30,6,e)*sstep(-4,1,e),morn=h<12?1:0,mist=low*morn;
+  tmpC.copy(KC.duskHor).multiplyScalar(.75).lerp(KC.nightFog,night).lerp(KC.dayFog,day);tmpC.lerp(morn?KC.mornFog:KC.eveFog,low*.6);scene.fog.color.copy(tmpC);skyU.fogC.value.copy(tmpC);
+  scene.fog.near=lerp(lerp(120,90,day),35,mist);scene.fog.far=lerp(lerp(1800,2500,day),1100,mist*.8);
+  hemi.intensity=lerp(.46,1,sstep(-8,12,e));hemi.color.copy(KC.hemiN).lerp(KC.hemiD,sstep(-8,10,e)).lerp(KC.hemiMorn,mist*.55);   // 朝の影は青紫に
   scene.environmentIntensity=lerp(.05,.95,sstep(-8,14,e));R.toneMappingExposure=lerp(.82,1,day)+.22*night;
-  if(grade){grade.uniforms.tint.value.set(lerp(1.06,1,day)*(1-.06*night),1-.03*night,lerp(.94,1,day)+.08*night);grade.uniforms.sat.value=lerp(1.02,1.12,day)*(S.energy<15?.6:1);grade.uniforms.vig.value=lerp(.42,.28,day)+(S.energy<15?.25:0)}
+  if(grade){const gold=low*(1-morn);grade.uniforms.tint.value.set(lerp(1.06,1,day)*(1-.06*night)+.11*gold+.015*mist,1-.03*night+.02*gold-.01*mist,lerp(.94,1,day)+.08*night-.17*gold+.04*mist);grade.uniforms.sat.value=lerp(1.02,1.12,day)*(S.energy<15?.6:1);grade.uniforms.vig.value=lerp(.42,.28,day)+(S.energy<15?.25:0)}
   wxEnv(e,day);
   const dk=env.dark||WX.dim>.5;env.lights=dk;SV.tod=dk?2:(h<9?0:1);
   G.carParts.hl.intensity=dk?90:0;G.carParts.lanL.intensity=dk?3:0;G.carParts.headMat.emissiveIntensity=dk?4:.15;for(const g of G.carParts.glowH||[])g.material.opacity=dk?.85:0;G.VEND.forEach(m=>m.emissiveIntensity=dk?1.6:.35);
@@ -220,7 +250,8 @@ function wxUpdate(dt,rdt,playing){const t=WXT[S.wx.type]||WXT.clear,k=Math.min(1
      float a=off.z*61.;vec2 dr=vec2(cos(a),sin(a));float y=position.y;
      float wind=sin(time*1.7+xz.x*.23+xz.y*.17)+.5*sin(time*2.9+xz.x*.61-xz.y*.43);
      vec3 wp=vec3(xz.x+dr.x*position.x*.035,h-.03+y*sc,xz.y+dr.y*position.x*.035);wp.xz+=(vec2(.14,.08)*wind+dr.yx*.1)*y*y*sc;
-     vCol=tint/vec3(.88,1.18,.56);vCol=mix(vCol,vec3(2.3,1.75,.75),wheat*.75);vY=y;vec4 mv=viewMatrix*vec4(wp,1.);vF=-mv.z;gl_Position=projectionMatrix*mv;}`,
+     vCol=tint/vec3(.88,1.18,.56);float r1=fract(off.z*37.13),r2=fract(off.z*91.71);vCol*=.86+.28*r1;vCol=mix(vCol,vCol*vec3(1.35,1.15,.6),step(.86,r2)*.7);   /* 草1本ごとに明るさを±14%ばらつかせ、ところどころ枯れ色をまぜる */
+     vCol=mix(vCol,vec3(2.3,1.75,.75),wheat*.75);vY=y;vec4 mv=viewMatrix*vec4(wp,1.);vF=-mv.z;gl_Position=projectionMatrix*mv;}`,
     fragmentShader:`uniform vec3 lightC,fogC;uniform float fogN,fogF,snow;varying vec3 vCol;varying float vY,vF;
     void main(){vec3 c=mix(vec3(.035,.055,.012),vec3(.15,.2,.045),vY*vY*.6+vY*.4)*vCol*lightC;c=mix(c,vec3(.42,.44,.47)*lightC,snow*(.3+.7*vY));c=mix(c,fogC,smoothstep(fogN,fogF,vF));gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
@@ -930,9 +961,18 @@ function doSnap(){snap=false;const g=pc.getContext('2d');const cw=R.domElement.w
 /* pause */
 function album(){menu({title:'アルバム',ds:S.photos.length?'':'まだ写真がありません。P キー（「写真」ボタン）で撮れます。',html:'<div class="al">'+S.photos.map(p=>`<div><img src="${p.u}"><div>${p.n}</div></div>`).join('')+'</div>',items:[{t:'もどる',fn:pauseMenu}]})}
 function shiori(){menu({title:'旅のしおり',html:'<div class="ds">'+Q.map(q=>{const p=q.p&&q.p();return`${S.q[q.id]?'✅':'◻'} ${q.t}${p&&!S.q[q.id]?`（${Math.min(p[0],p[1])}/${p[1]}）`:''}`}).join('\n')+`\n\n走った距離 ${(S.dist/1000).toFixed(1)}km・名所の写真 ${S.spots.length}/${POI.length}・スタンプ ${SV.stamps.length}/${POI.length}</div>`,items:[{t:'もどる',fn:pauseMenu}]})}
+// 操作と表示の設定：スライダーとスイッチ。変えるとすぐに反映され、この端末に保存される
+function optMenu(){const O=G.OPT,sl=(k,lab,min,max,step,fmt)=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${lab}</span><b id="ov_${k}">${fmt(O[k])}</b></div><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${O[k]}" style="width:100%"></div>`,
+  sw=(k,lab,sub)=>`<label style="display:flex;align-items:center;gap:10px;margin:9px 0;font-size:13px;cursor:pointer"><input type="checkbox" data-k="${k}" ${O[k]?'checked':''} style="width:22px;height:22px"><span>${lab}<br><small style="opacity:.7">${sub}</small></span></label>`,pct=v=>Math.round(v*100)+'%';
+  menu({title:'⚙ 操作と表示の設定',html:sl('steer','ハンドルの感度',.5,1.6,.05,pct)+sl('cam','カメラの感度（ドラッグ）',.4,2,.05,pct)+sl('fov','視野の広さ',-10,10,1,v=>(v>0?'+':'')+v+'°')+
+    sw('left','左利き用の配置','スティックとアクセルの左右を入れかえる')+sw('follow','歩くとカメラが背中側へ回りこむ','オフにすると、カメラは自分で動かしたときだけ回る')+sw('calm','カメラの揺れをおさえる','ぶつかったときの揺れと、速いときの視野の広がりをなくす（酔いやすい人に）'),
+    items:[{t:'はじめの設定にもどす',fn:()=>{Object.assign(G.OPT,{steer:1,cam:1,fov:0,left:false,follow:true,calm:false});G.optApply();optMenu()}},{t:'もどる',fn:pauseMenu}]});
+  xM.querySelectorAll('input[data-k]').forEach(el=>{const k=el.dataset.k;el.oninput=el.onchange=()=>{if(el.type==='checkbox')O[k]=el.checked;else{O[k]=+el.value;const b=document.getElementById('ov_'+k);if(b)b.textContent=k==='fov'?((O[k]>0?'+':'')+O[k]+'°'):Math.round(O[k]*100)+'%'}G.optApply()}})}
 function pauseMenu(){if(!['walk','drive','inside'].includes(G.mode))return;menu({title:'メニュー',ds:`${S.day}日目・Lv.${lv()} ${TITLES[Math.min(lv()-1,4)]}`,items:[
   {t:'旅をつづける',fn:closeMenu},{t:'📖 旅日記',sub:(S.diary||[]).length+'ページ',fn:()=>diaryMenu(0)},...(S.tripEnd?[{t:'🚐 7日間の旅の思い出',sub:'点数と、もう一度旅に出る',fn:tripEnd}]:[]),{t:'旅のしおり',fn:shiori},{t:'🎒 持ち物',fn:()=>{closeMenu();$('#bProp')&&$('#bProp').click()}},{t:'🎵 BGM',fn:()=>{closeMenu();$('#bBgm')&&$('#bBgm').click()}},{t:'🐕 ペット',fn:()=>{closeMenu();$('#bPet')&&$('#bPet').click()}},{t:'📻 ラジオ',sub:'車の中で',fn:()=>{closeMenu();$('#bRadio')&&$('#bRadio').click()}},{t:'📔 出会った人たち',fn:()=>{closeMenu();$('#bMeet')&&$('#bMeet').click()}},{t:'アルバム',sub:S.photos.length+'枚',fn:album},
-  {t:'画質',sub:QN[S.quality],fn:()=>{S.quality=S.quality==='high'?'mid':S.quality==='mid'?'low':'high';applyQuality();G.save();pauseMenu()}},
+  {t:'⚙ 操作と表示の設定',sub:'ハンドル・カメラの感度、視野角、左利き用の配置',fn:optMenu},
+  {t:'画質',sub:QN[S.qUser||S.quality]+(S.qUser&&S.qUser!==S.quality?'（いまは自動で「'+QN[S.quality]+'」）':''),fn:()=>{const c=S.qUser||S.quality;S.qUser=S.quality=c==='high'?'mid':c==='mid'?'low':'high';applyQuality();G.save();pauseMenu()}},
+  {t:'画質の自動調整',sub:S.qAuto===false?'OFF':'ON（重いときは自動で下げる）',fn:()=>{S.qAuto=S.qAuto===false;if(S.qAuto===false&&S.qUser){S.quality=S.qUser;applyQuality()}G.save();pauseMenu()}},
   {t:'音量',sub:SND.on?Math.round(S.vol*100)+'%':'OFF',fn:()=>{ac();if(!SND.on){SND.on=true;S.vol=.4}else if(S.vol>=.99){SND.on=false}else S.vol=Math.min(1,S.vol+.3);setVol();pauseMenu()}},
   {t:'ひと休み',sub:'1時間すすむ・元気+8',fn:()=>{closeMenu();G.hooks.timeBtn()}},{t:'天気',sub:(S.wx.auto?'自動・':'固定・')+WXN[S.wx.type][0],fn:()=>{const o=['auto','clear','cloudy','rain','fog','snow'],cur=S.wx.auto?'auto':S.wx.type,n=o[(o.indexOf(cur)+1)%o.length];if(n==='auto')S.wx.auto=true;else{S.wx.auto=false;setWx(n,true)}pauseMenu()}},{t:'着せ替え',fn:()=>{closeMenu();$('#bDress').click()}},{t:'🗺 旅のルール',fn:()=>rules()},...(IAP.native?[IAP.unlocked?{t:'✔ 旅の続き',sub:'購入ずみ',fn:()=>{}}:{t:'🚐 旅の続きを解放',sub:IAP.price,fn:()=>paywall()},{t:'購入を復元する',fn:()=>{IAP.busy=true;iapSend('restore');closeMenu();G.toast('購入を確認しています…')}}]:[]),{t:'あそびかた',fn:()=>{closeMenu();$('#help').style.display='flex'}},
   {t:'タイトルにもどる',fn:()=>{closeMenu();saveNow();toTitle()}}],onClose:()=>{G.paused=false}});G.paused=true}
@@ -1017,7 +1057,7 @@ G.hooks.update=(dt,rdt,now)=>{
     if(m==='walk'){const st=Math.floor(G.ch.ph/Math.PI);if(st!==stepN&&W.v>.4){stepN=st;const q=roadQ(W.x,W.z);noise(.05,q.d<HW?900:400,W.v>2.5?.16:.09,1.2,q.d<HW?'bandpass':'lowpass')}}
     acc+=dt;if(acc>1){acc=0;qCheck()}}
   if(S.fuel<=0&&busy&&false){}
-  wxUpdate(dt,rdt,playing);envUpdate();grassUpdate();fxUpdate(dt);trafficUpdate(playing?dt:rdt*(m==='title'?1:0));animalUpdate(rdt);birdUpdate(rdt,U.time.value);fishUpdate(rdt);ambUpdate(rdt,env.dark);
+  autoQ(rdt,playing);tutUpdate(rdt,playing);wxUpdate(dt,rdt,playing);envUpdate();grassUpdate();fxUpdate(dt);trafficUpdate(playing?dt:rdt*(m==='title'?1:0));animalUpdate(rdt);birdUpdate(rdt,U.time.value);fishUpdate(rdt);ambUpdate(rdt,env.dark);
   uiT-=rdt;if(uiT<0){uiT=.25;if(playing){statDraw();iaUpdate()}else xP.style.display='none';
     if(bT<=0&&bQ.length){const[t,s]=bQ.shift();xB.innerHTML=`<b>${t}</b><span>${s}</span>`;xB.classList.add('show');bT=3.6}}
   if(bT>0){bT-=rdt;if(bT<=0)xB.classList.remove('show')}
