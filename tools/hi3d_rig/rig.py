@@ -84,6 +84,9 @@ for _ in range(2):
     hair|=nb&(y>0.62)&((vv<0.45)|(vs>0.42))
 hair|=(y>0.86)
 hair&=~np.isin(lab,ARMB)
+# 胸の前の服（黒い服は髪と色が近い）は髪にしない：胴体の表面に貼り付いている点
+chestS=((DE[:,bi['spine']]<0.012)&(y<0.80)&(u[:,2]>0))|((u[:,2]>0)&(y>0.69)&(y<0.80)&(np.abs(u[:,0]+0.012)<0.092))
+print('chest not hair',(hair&chestS).sum());hair&=~chestS
 armd=np.min([D[:,bi[n]]-{'sh':.034,'el':.028,'wr':.03}[n[:2]] for n in ['shL','elL','wrL','shR','elR','wrR']],axis=0)
 hair&=armd>0.012
 for v in np.where(hair)[0]:
