@@ -963,6 +963,36 @@ function lieRest(dt){if(!ch||!ch.J.shL||!ch.J.thL)return;const J=ch.J,L=_lq,w0=i
   // 頭は枕に預ける（横向きのときは下へ少し傾ける）
   J.neck.rotation.z+=(-g.x*.28-J.neck.rotation.z)*w*.6}
 // 天井が低くて頭が当たるときは、当たる分だけ背中と首を前にかがめる
+/* 車内で体が小物や家具にめり込まないようにする。
+   クッション・いす・かごなど軽い物は体に押されてそっと横へずれ、離れるともとの場所へ戻る。
+   引き出し棚のような動かない家具に当たるときは、人のほうが少しだけよける。 */
+const _ap=new THREE.Vector3(),_KP=[['head',.12],['neck',.07],['spine',.13],['hips',.13],['elL',.05],['elR',.05],['wrL',.05],['wrR',.05],['knL',.07],['knR',.07],['anL',.06],['anR',.06]];
+function obsBox(e,body){if(e.box)return;const o=e.o;o.updateMatrix();const b=new THREE.Box3(),m=new THREE.Matrix4();o.traverse(c=>{if(c.isMesh){c.geometry.boundingBox||c.geometry.computeBoundingBox();m.copy(o.matrix);let q=c;const ch_=[];while(q&&q!==o){ch_.unshift(q);q=q.parent}for(const k of ch_){k.updateMatrix();m.multiply(k.matrix)}b.union(c.geometry.boundingBox.clone().applyMatrix4(m))}});e.box=b;e.home=o.position.clone();e.off=new THREE.Vector3();e.tgt=new THREE.Vector3()}
+function inAvoid(dt,reset){const P_=carParts;if(!P_||!P_.obs||!P_.obs.length||!ch)return;const body=P_.body,L=P_.spec.liv;
+  if(reset){for(const e of P_.obs)if(e.home){e.off.set(0,0,0);e.o.position.copy(e.home)}P_.obsMoved=false;if(ch)ch.inOff=null;return}
+  ch.root.updateMatrixWorld(true);const pts=[];for(const[k,r]of _KP){const j=ch.J[k];if(!j)continue;j.getWorldPosition(_ap);body.worldToLocal(_ap);pts.push([_ap.clone(),r*ch.p.H/1.6])}
+  if(ch.J.wrL){for(const S of['L','R']){const w=ch.J['wr'+S],e=ch.J['el'+S];if(!w||!e)continue;const a=w.getWorldPosition(new THREE.Vector3()),b=e.getWorldPosition(new THREE.Vector3());body.worldToLocal(a);body.worldToLocal(b);pts.push([a.clone().lerp(b,-.45),.045*ch.p.H/1.6])}}   // 手のひらの先
+  if(ch.J.anL)for(const S of['L','R']){const a=ch.J['an'+S],k=ch.J['kn'+S];if(!a||!k)continue;const p=a.getWorldPosition(new THREE.Vector3()),q=k.getWorldPosition(new THREE.Vector3());body.worldToLocal(p);body.worldToLocal(q);pts.push([p.clone().lerp(q,.5),.06*ch.p.H/1.6])}   // すね
+  const cp=new THREE.Vector3(),push=new THREE.Vector3(),me=new THREE.Vector3();let moved=false;
+  const ax0=ch.J.hips.getWorldPosition(new THREE.Vector3()),ax1=ch.J.head.getWorldPosition(new THREE.Vector3());body.worldToLocal(ax0);body.worldToLocal(ax1);const axD=ax1.clone().sub(ax0),axL2=Math.max(1e-4,axD.lengthSq());
+  const seat=inSpot&&inSpot.pose==='sit'&&inSpot.work&&ch.J.hips?ax0:null;   // キッチンで座るときは、折りたたみいすをお尻の下へ引き寄せる
+  for(const e of P_.obs){if(!e.o.visible)continue;obsBox(e,body);if(e.follow)continue;push.set(0,0,0);
+    if(seat&&/stool/.test(e.n)){const c=e.box.min.clone().add(e.box.max).multiplyScalar(.5);e.tgt.set(seat.x-c.x,0,seat.z-c.z);e.off.lerp(e.tgt,Math.min(1,dt*3));e.o.position.copy(e.home).add(e.off);moved=true;continue}let dep=0;
+    const lo=e.box.min.clone().add(e.off),hi=e.box.max.clone().add(e.off);
+    for(const[p,r]of pts){cp.copy(p).clamp(lo,hi);const d=cp.distanceTo(p);if(d>=r)continue;
+      if(d>1e-4){me.copy(cp).sub(p);me.y=0;const l=me.length();if(l<1e-4)continue;me.multiplyScalar((r-d)/l)}   // 体から小物へ向かう向きに押す
+      else{const c=lo.clone().add(hi).multiplyScalar(.5);me.copy(c).sub(p);me.y=0;const ox=Math.min(p.x-lo.x,hi.x-p.x)+r,oz=Math.min(p.z-lo.z,hi.z-p.z)+r;if(ox<oz)me.set(Math.sign(me.x||1)*ox,0,0);else me.set(0,0,Math.sign(me.z||1)*oz)}
+      if(e.mov)dep=Math.max(dep,r-d);else{if(Math.abs(me.x)>Math.abs(push.x))push.x=-me.x;if(Math.abs(me.z)>Math.abs(push.z))push.z=-me.z}}
+    if(e.mov&&dep>0){   // 体の芯（腰から頭の線）から外へ向けて押す：寝ていれば横へ、座っていれば前や後ろへ
+      const c=lo.clone().add(hi).multiplyScalar(.5),t=clamp(c.clone().sub(ax0).dot(axD)/axL2,0,1);push.copy(c).sub(ax0.clone().addScaledVector(axD,t));push.y=0;if(push.lengthSq()<1e-6)push.set(c.x>0?1:-1,0,0);push.setLength(Math.min(dep,.05))}
+    if(e.mov){e.tgt.add(push);if(push.lengthSq()<1e-8)e.tgt.multiplyScalar(Math.max(0,1-dt*.6));   // 当たっていなければ、ゆっくり元の場所へ
+      const hx=e.home.x,hz=e.home.z,onBed=/pillow/.test(e.n),X=(onBed?.5:.62)*L[0],Z0=L[3]+(onBed?-2.1:-.25)*L[1],Z1=L[3]+(onBed?-.6:.75)*L[1];   // まくらはベッドの上、いすやかごは床の上だけ動く
+      e.tgt.x=clamp(hx+e.tgt.x,-X,X)-hx;e.tgt.z=clamp(hz+e.tgt.z,Z0,Z1)-hz;e.tgt.clampLength(0,.6);
+      e.off.lerp(e.tgt,Math.min(1,dt*7));e.o.position.copy(e.home).add(e.off);if(e.off.lengthSq()>1e-6)moved=true}
+    else if(push.lengthSq()>0){ch.inOff=(ch.inOff||new THREE.Vector3()).add(push.multiplyScalar(.5));ch.inOff.clampLength(0,.18)}}
+  for(const e of P_.obs)if(e.follow&&e.follow.home){obsBox(e,body);e.o.position.copy(e.home).add(e.follow.off)}
+  if(ch.inOff){if(ch.inBase){ch.root.position.copy(ch.inBase).add(ch.inOff)}ch.inOff.multiplyScalar(Math.max(0,1-dt*.5))}
+  P_.obsMoved=moved}
 function headRoom(dt){if(!ch||!carParts||dt<=0)return;const v=ch.J.head.getWorldPosition(new THREE.Vector3());carParts.body.worldToLocal(v);const top=v.y+.13*ch.p.H/1.6,over=top-(VS.ceil-.03);
   ch.hunch=clamp((ch.hunch||0)+(over>0?over*6*Math.min(dt,.1)*4:(over<-.04?-dt*.3:0)),0,.75)}
 
@@ -1264,11 +1294,12 @@ function buildVan(color,type='van'){
   // 車内がまっ暗にならないよう、やわらかい室内灯をいつも少しだけ点けておく
   {const fl=new THREE.PointLight('#fff3e0',1.5,5,1.4);fl.position.set(0,T.ceil-.3,T.liv[3]-.5);body.add(fl);const f2=new THREE.PointLight('#fff3e0',.8,3,1.6);f2.position.set(0,T.seat[1]+.75,T.seat[2]+.1);body.add(f2)}
   // ---- 内装の小物を実データ（Poly Haven CC0）に差し替え ----
-  if(CARS.C.props){const[lsx,lsz,ldy,ldz]=T.liv,put=(n,x,y,z,ry=0,fit,sc=1)=>{const o=CARS.prop(n,fit);if(!o)return null;if(!fit)o.scale.setScalar(sc);o.position.set(x*lsx,y+ldy,z*lsz+ldz);o.rotation.y=ry;body.add(o);return o};
+  const OBS=[];   // 車内の小物（人がぶつからないようにするための当たり判定に使う）
+  if(CARS.C.props){const[lsx,lsz,ldy,ldz]=T.liv,put=(n,x,y,z,ry=0,fit,sc=1)=>{const o=CARS.prop(n,fit);if(!o)return null;if(!fit)o.scale.setScalar(sc);o.position.set(x*lsx,y+ldy,z*lsz+ldz);o.rotation.y=ry;body.add(o);OBS.push({o,n,mov:/pillow|stool|basket|bowl/.test(n)});return o};
     for(const o of KIT)o.visible=false;for(const o of PIL)o.visible=false;lan.visible=false;
     put('drawer_cabinet',.6,.575,.3,-Math.PI/2,[.7*lsz,.57,.42*lsx]);const ty=1.146;
     put('vintage_electric_kettle',.62,ty,.52,-1.9,null,.62);put('pot_enamel_01',.6,ty,.12,.4,null,.8);put('wooden_cutting_board',.55,ty,.3,1.2,null,.6);put('plastic_thermos',.72,ty,.33,0,null,.75);put('potted_plant_04',.72,ty,.02,0,null,.8);
-    put('throw_pillows_01',.3,1.13,-.6,Math.PI,null,.85);put('wicker_basket_01',-.5,.61,.5,.3,null,1);put('wooden_bowl_01',-.5,.66,.5,0,null,.55);put('folding_wooden_stool',-.42,.61,-.02,.5,null,.8);
+    put('throw_pillows_01',.3,1.13,-.6,Math.PI,null,.85);put('wicker_basket_01',-.5,.61,.5,.3,null,1);put('wooden_bowl_01',-.5,.66,.5,0,null,.55);put('folding_wooden_stool',-.42,.61,-.02,.5,null,.8);{const bk=OBS.find(e=>e.n==='wicker_basket_01'),bw=OBS.find(e=>e.n==='wooden_bowl_01');if(bk&&bw)bw.follow=bk}
     const ln=CARS.prop('Lantern_01');if(ln){ln.scale.setScalar(.9);ln.position.set(lan.position.x,lan.position.y-.2,lan.position.z);body.add(ln)}}
   const hl=new THREE.SpotLight('#fff2d0',0,70,.5,.45,1.2);hl.position.set(0,.9,T.nose+.05);body.add(hl);const ht=new THREE.Object3D();ht.position.set(0,0,T.nose+12);body.add(ht);hl.target=ht;
   let doors={slide:PANEL.slideL?{g:PANEL.slideL,o:0,t:0,len:zd0-zd1}:null,rear:PANEL.gate?{g:gate,o:0,t:0}:null},swOut=swS,swIK=swG,swR=.185,brakeOut=brakeMat,headOut=headMat;const GLB_={};
@@ -1281,7 +1312,7 @@ function buildVan(color,type='van'){
     for(const[z,ry,rx,y,x]of(R.meta.plates||[])){const m=new THREE.Mesh(new THREE.PlaneGeometry(.33,.165),std({map:pt,roughness:.5}));m.position.set(x||0,y,z);m.rotation.set(rx,ry,0);body.add(m)}
     if(R.mats.brake)brakeOut=R.mats.brake;if(R.mats.head)headOut=R.mats.head;GLB_.glowB=R.glowB;GLB_.glowH=R.glowH;GLB_.glowR=R.glowR;GLB_.rev=R.mats.rev;
     for(const[x,y,z,w,h,mt]of(R.meta.lamps||[])){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mt?headMat:brakeMat);m.position.set(x,y,z);if(!mt)m.rotation.y=Math.PI;body.add(m)}}}
-  return{root,body,wheels,fronts,glowB:GLB_.glowB,glowH:GLB_.glowH,glowR:GLB_.glowR,revMat:GLB_.rev,swS:swOut,swG:swIK,swR,spC,spT,nvT,brakeMat:brakeOut,headMat:headOut,lanL,hl,paint,wipers,spec:T,type,panels:PANEL,doors}}
+  return{root,body,wheels,fronts,glowB:GLB_.glowB,glowH:GLB_.glowH,glowR:GLB_.glowR,revMat:GLB_.rev,swS:swOut,swG:swIK,swR,spC,spT,nvT,brakeMat:brakeOut,headMat:headOut,lanL,hl,paint,wipers,spec:T,type,panels:PANEL,doors,obs:OBS}}
 
 /* ============ state ============ */
 const SAVEK='kurumatabi3d-v1';
@@ -1303,6 +1334,12 @@ function rebuildChar(){const old=ch;ch=buildChar(SV.cfg);if(old){old.skel&&old.s
   placeChar();}
 let inSpot=null;   // 車内での居場所：{p:[x,y,z],yaw,pose:'sit'|'lie'|'stand',cam:[x,y,z]}
 function setInSpot(o){inSpot=o;if(mode==='inside'){look.yaw=o&&o.look!=null?o.look:0;look.pitch=o&&o.pitch!=null?o.pitch:0;placeChar()}}
+// 取り込んだモデルの首と頭の動き：ときどき左右を見たり、少しうなずいたり。歩くと軽く揺れる（一人称・運転席視点では動かさない）
+function aiHead(ch,dt,st){const a=ch.aih||(ch.aih={t:.5,y:0,p:0,r:0,ty:0,tp:0,tr:0}),J=ch.J;if(!J.hc.visible)return;
+  a.t-=dt;if(a.t<0){a.t=1.6+Math.random()*3.4;const q=Math.random();a.ty=q<.3?0:(Math.random()-.5)*(mode==='drive'?.5:1.1);a.tp=(Math.random()-.4)*.28;a.tr=(Math.random()-.5)*.14}
+  const k=Math.min(1,dt*2.4);a.y+=(a.ty-a.y)*k;a.p+=(a.tp-a.p)*k;a.r+=(a.tr-a.r)*k;
+  const w=mode==='walk'&&W.v>.3?Math.min(1,W.v/2):0,nod=Math.sin((ch.ph||0)*2)*.035*w;
+  J.neck.rotation.y+=a.y*.45;J.head.rotation.y+=a.y*.55;J.neck.rotation.x+=a.p*.4;J.head.rotation.x+=a.p*.6+nod;J.head.rotation.z+=a.r}
 function placeChar(){if(!ch)return;
   if(mode==='drive'){carParts.body.add(ch.root);ch.root.position.set(VS.seat[0],VS.seat[1]+ch.p.rTh*.8-ch.p.hipY,VS.seat[2]);ch.root.rotation.set(0,0,0)}
   else if(mode==='inside'){carParts.body.add(ch.root);const sp=inSpot||{p:VS.inPos,yaw:0,pose:'sit'},q=sp.p;
@@ -1310,7 +1347,7 @@ function placeChar(){if(!ch)return;
       const yq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI+(sp.yaw||0)),rc=sp.rc||0,qL=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0)).premultiply(yq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rc)),e0=sp.e==null?1:sp.e,e=e0*e0*(3-2*e0);
       const hp=new THREE.Vector3(0,ch.p.hipY,0),hipP=hp.clone().applyQuaternion(qL).add(new THREE.Vector3(q[0],q[1]+.11+.07*Math.abs(Math.sin(rc)),q[2]));ch.root.quaternion.copy(yq).slerp(qL,e);ch.root.position.copy(hipP).sub(hp.applyQuaternion(ch.root.quaternion))}
     else if(sp.pose==='stand'){ch.root.position.set(q[0],q[1],q[2]);ch.root.rotation.set(0,sp.yaw||0,0)}
-    else{ch.root.position.set(q[0],q[1]+ch.p.rTh*.8-ch.p.hipY,q[2]);ch.root.rotation.set(0,sp.yaw||0,0)}}
+    else{ch.root.position.set(q[0],q[1]+ch.p.rTh*.8-ch.p.hipY,q[2]);ch.root.rotation.set(0,sp.yaw||0,0)}ch.inBase=ch.root.position.clone()}
   else{scene.add(ch.root);ch.root.position.set(W.x,W.y,W.z);ch.root.rotation.set(0,W.yaw,0)}}
 function setCarColor(c){carParts.paint.color.set(c)}
 function rebuildCar(){const t=VSPEC[SV.cfg.carT]?SV.cfg.carT:'van';if(carParts&&carParts.type===t)return;if(car){if(ch&&ch.root.parent===carParts.body)scene.add(ch.root);scene.remove(car);car.traverse(o=>{o.geometry&&o.geometry.dispose()})}
@@ -1616,8 +1653,8 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();let dt=M
     else if(G.boat)st={mode:'sit',v:0,steer:0,rest:false,row:G.boat.row||0};
     else st={mode:'walk',v:W.v,auto:true};
     if((mode==='walk'&&!G.boat)||mode==='creator'){st.fg=footProbe(ch,W.y,dt);st.hold=ch.hold||null;if(st.hold&&!st.gest)st.auto=false}   // 物を持っているあいだは、腕を大きく動かす自動のしぐさは休む
-    animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;
-    ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?1:.001);}
+    animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;if(mode==='inside')inAvoid(rdt||dt);else if(carParts&&carParts.obsMoved)inAvoid(0,true);
+    ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?1:.001);if(ch.ai)aiHead(ch,dt,st);}
   G.hooks.update&&G.hooks.update(dt,rdt,now);
   camUpdate(dt);
   // リムライト：キャラクターの斜め後ろ上から弱く当て、髪の輪郭の細い毛をふわっと光らせる（影は付けない）

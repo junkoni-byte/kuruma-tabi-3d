@@ -76,12 +76,18 @@ hair_o=(hsv[:,1]>0.42)&(hsv[:,0]<0.11)&(hsv[:,2]<0.9)&(P[:,1]>0.62)
 np.add.at(hs,inv,hair_o.astype(float));np.add.at(cnt,inv,1);hair=(hs/cnt)>0.5
 # keep face/neck skin: hair only if not near arms label (strands touching arms still head)
 y=u[:,1]
-wh=np.clip((y-0.70)/0.14,0,1)**0.8
+wh=np.clip((y-0.64)/0.2,0,1)**0.7
+# dilate hair 2 rings into dark/non-skin neighbours (crevices), and all above chin
+vs=np.zeros(M);vv=np.zeros(M);np.add.at(vs,inv,hsv[:,1]);np.add.at(vv,inv,hsv[:,2]);vs/=cnt;vv/=cnt
+for _ in range(2):
+    nb=np.zeros(M,bool);m=hair[e[:,0]];nb[e[m,1]]=True;m=hair[e[:,1]];nb[e[m,0]]=True
+    hair|=nb&(y>0.62)&((vv<0.45)|(vs>0.42))
+hair|=(y>0.86)
 hair&=~np.isin(lab,ARMB)
 armd=np.min([D[:,bi[n]]-{'sh':.034,'el':.028,'wr':.03}[n[:2]] for n in ['shL','elL','wrL','shR','elR','wrR']],axis=0)
 hair&=armd>0.012
 for v in np.where(hair)[0]:
-    W[v]=0;W[v,bi['head']]=wh[v];W[v,bi['neck']]=(1-wh[v])*0.5;W[v,bi['spine']]=(1-wh[v])*0.5
+    W[v]=0;W[v,bi['head']]=wh[v];W[v,bi['neck']]=(1-wh[v])*0.75;W[v,bi['spine']]=(1-wh[v])*0.25
 print('hair verts',hair.sum())
 # top-4, quantize
 idx=np.argsort(-W,1)[:,:4];ww=np.take_along_axis(W,idx,1);ww/=ww.sum(1,keepdims=True)

@@ -1026,7 +1026,7 @@ G.hooks.update=(dt,rdt,now)=>{
 const _rest=rest;G.hooks.timeBtn=()=>{if(S.fuel<=0){S.fuel=12;G.toast('ロードサービスが燃料を少し分けてくれた')}_rest()};
 /* 軽量化：影の描き直しを、標準は2コマに1回・軽いは3コマに1回にする（きれい は毎コマ） */
 let shN=0;
-G.hooks.render=()=>{const sk=S.quality==='high'?1:S.quality==='mid'?2:3;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=(shN++%sk===0);if(composer)composer.render();else R.render(scene,cam);if(snap)doSnap()};
+G.hooks.render=()=>{R.shadowMap.autoUpdate=true;   /* 影は毎フレーム描き直す（間引くと、人物について動く太陽と影がずれてプルプル震えるため） */if(composer)composer.render();else R.render(scene,cam);if(snap)doSnap()};
 addEventListener('pagehide',()=>{if(G.mode==='walk'||G.mode==='drive')saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&(G.mode==='walk'||G.mode==='drive'))saveNow()});
 applyQuality();envUpdate();statDraw();qDraw();
 xP.style.cursor='pointer';xP.style.pointerEvents='auto';xP.onclick=()=>interact();

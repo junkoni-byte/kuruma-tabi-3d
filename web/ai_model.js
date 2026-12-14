@@ -8,14 +8,27 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
   const{GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
   const gl=await new Promise((ok,ng)=>new GLTFLoader().parse(u.buffer,'',ok,ng));
   let mesh=null;gl.scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o});
-  const geo=mesh.geometry,n=geo.attributes.position.count;if(n!==rig.n)throw new Error('hi3d vertex count');
+  let geo=mesh.geometry;const n=geo.attributes.position.count;if(n!==rig.n)throw new Error('hi3d vertex count');
   const sb=atob(rig.skin),b=new Uint8Array(sb.length);for(let i=0;i<sb.length;i++)b[i]=sb.charCodeAt(i);
   const si=new Uint16Array(n*4),sw=new Float32Array(n*4);for(let i=0;i<n*4;i++){si[i]=b[i];sw[i]=b[n*4+i]/255}
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
-  // 腕と体・脚が触れ合ってくっついている所の三角形（動くと引き伸ばされる）は描かない
-  if(rig.drop){const db=atob(rig.drop),dv=new DataView(new Uint8Array([...db].map(c=>c.charCodeAt(0))).buffer),skip=new Set();for(let i=0;i<db.length;i+=4)skip.add(dv.getUint32(i,true));
-    const ix=geo.index.array,out=[];for(let t=0;t<ix.length/3;t++)if(!skip.has(t))out.push(ix[t*3],ix[t*3+1],ix[t*3+2]);geo.setIndex(out)}
-  const mat=mesh.material;mat.side=THREE.DoubleSide;
+  // 腕と体（または脚）が触れ合って皮膚がつながっている所は切り離し、腕側・体側それぞれの切り口をふたでふさぐ
+  // （腕を動かしても、皮膚が膜のように引き伸ばされたり、体にくっついたままにならないように）
+  if(rig.cutT){const q=atob(rig.cutT),a8=new Uint8Array(q.length);for(let i=0;i<q.length;i++)a8[i]=q.charCodeAt(i);const cut=new Set(new Uint32Array(a8.buffer));
+    const C=rig.capC||[],T=rig.capT||[],m=C.length+T.length*2,A=geo.attributes,nn=n+m;
+    const grow=(at,k,Ty)=>{const o=new Ty(nn*k);o.set(at.array.length===n*k?at.array:at.array.subarray(0,n*k));return o};
+    const po=grow(A.position,3,Float32Array),no=grow(A.normal,3,Float32Array),uo=grow(A.uv,2,Float32Array),io=grow(A.skinIndex,4,Uint16Array),wo=grow(A.skinWeight,4,Float32Array);
+    const nsum=C.map(()=>[0,0,0]);for(const[a,b,c]of T)for(const v of[a,b])for(let k=0;k<3;k++)nsum[c][k]+=A.normal.getComponent(v,k);
+    // ふたは、切り口のふちの頂点を複製して作る（テクスチャは1点の肌の色だけを使い、模様が乱れないように）
+    const cu=C.map(([p,uvv])=>[A.uv.getX(uvv),A.uv.getY(uvv)]);let d=n;
+    const put=(src,c,pos,nrm,ix,w)=>{for(let k=0;k<3;k++){po[d*3+k]=pos?pos[k]:A.position.getComponent(src,k);no[d*3+k]=nrm[k]}uo[d*2]=cu[c][0];uo[d*2+1]=cu[c][1];
+      for(let k=0;k<4;k++){io[d*4+k]=ix?ix[k]:A.skinIndex.getComponent(src,k);wo[d*4+k]=w?w[k]/255:A.skinWeight.getComponent(src,k)}return d++};
+    const ctrI=C.map(([p,uvv,ix,w],j)=>{const l=Math.hypot(...nsum[j])||1;return put(0,j,p,nsum[j].map(x=>x/l),ix,w)});
+    const ix=geo.index.array,out=[];for(let t=0;t<ix.length/3;t++)if(!cut.has(t))out.push(ix[t*3],ix[t*3+1],ix[t*3+2]);
+    for(const[a,b,c]of T){const l=Math.hypot(...nsum[c])||1,nr=nsum[c].map(x=>x/l);out.push(put(a,c,null,nr),put(b,c,null,nr),ctrI[c])}
+    const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.BufferAttribute(po,3));g2.setAttribute('normal',new THREE.BufferAttribute(no,3));g2.setAttribute('uv',new THREE.BufferAttribute(uo,2));
+    g2.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(io,4));g2.setAttribute('skinWeight',new THREE.Float32BufferAttribute(wo,4));g2.setIndex(out);mesh.geometry=g2}
+  geo=mesh.geometry;const mat=mesh.material;mat.side=THREE.DoubleSide;mat.shadowSide=THREE.BackSide;   /* 自分の影で髪がギザギザに黒くならないように */
   this.geo=geo;this.mat=mat;this.rig=rig;this.ready=true})();return this._p};
 
 // MH.build で作った人物（骨・動きの仕組み）を土台に、見た目だけ取り込んだモデルに入れ替える
@@ -33,10 +46,11 @@ AIM.apply=function(ch){
   // 頭の頂点だけを受け持つ骨（一人称視点のとき、頭を小さくたたんでカメラの邪魔をしないように）
   const hb=new THREE.Bone();J.head.add(hb);ch.hh=hb;
   // 2. モデルの腕・脚の向きに骨を合わせた姿勢で結び付ける
-  const DOWN=new V(0,-1,0);
+  // 腕は、もとの形より少しだけ体から離した位置を「ふつうの姿勢」にする（胸や腰に腕がくっついて見えないように）
+  const DOWN=new V(0,-1,0),SPREAD=.08;
   for(const S of['L','R'])for(const[a,b,c]of[['sh','el','wr'],['th','kn','an']]){
-    const d1=W(b+S).sub(W(a+S)).normalize(),d2=W(c+S).sub(W(b+S)).normalize(),q1=new THREE.Quaternion().setFromUnitVectors(DOWN,d1),qd=new THREE.Quaternion().setFromUnitVectors(d1,d2);
-    J[a+S].quaternion.copy(q1);J[b+S].quaternion.copy(q1.clone().invert().multiply(qd).multiply(q1));if(a==='th')J[c+S].quaternion.copy(qd.clone().multiply(q1).invert())}
+    const d1=W(b+S).sub(W(a+S)).normalize(),d2=W(c+S).sub(W(b+S)).normalize(),q1=new THREE.Quaternion().setFromUnitVectors(DOWN,d1),sp=a==='sh'?SPREAD*(S==='L'?1:-1):0,qd=new THREE.Quaternion().setFromUnitVectors(d1,d2);
+    J[a+S].quaternion.copy(q1).premultiply(new THREE.Quaternion().setFromAxisAngle(new V(0,0,1),-sp));J[b+S].quaternion.copy(q1.clone().invert().multiply(qd).multiply(q1));if(a==='th')J[c+S].quaternion.copy(qd.clone().multiply(q1).invert())}
   ch.root.updateMatrixWorld(true);
   const bones=this.rig.bones.map(n=>n==='head'?hb:J[n]);
   const ge=this.geo.clone();ge.scale(s,s,s);ge.computeBoundingSphere();
