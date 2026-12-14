@@ -931,6 +931,41 @@ function buildChar(c){
 
 const _ik={S:new THREE.Vector3(),T:new THREE.Vector3(),d:new THREE.Vector3(),u:new THREE.Vector3(),pl:new THREE.Vector3(),a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),ml:new THREE.Matrix4(),mw:new THREE.Matrix4(),q:new THREE.Quaternion(),pq:new THREE.Quaternion()};
 // 運転中：両手をハンドルの縁（9時と3時の位置）に合わせる（肩・ひじの2関節IK）
+/* ============ 座席の自動合わせ ============
+   車ごとに、運転席の座面・背もたれ・足もとの床・足先の壁の位置がちがう。
+   車の形そのものを上から／横から測って（レイを飛ばして当たった所を調べる）、腰を座面と背もたれに合わせ、足は床に置く。 */
+const _rc=new THREE.Raycaster(),SEATFIT={};
+function carRayList(){const P=carParts;if(P._ray)return P._ray;const L=[],skip=new Set((P.obs||[]).filter(e=>e.mov).map(e=>e.o));
+  P.body.traverse(o=>{if(!o.isMesh||!o.visible||o.isSkinnedMesh)return;for(let q=o;q&&q!==P.body;q=q.parent){if(q===(ch&&ch.root)||skip.has(q)||q.visible===false)return}const m=o.material;if(m&&(m.transparent&&m.opacity<.6))return;L.push(o)});return P._ray=L}
+// 車体の座標で、点 o から向き d（単位ベクトル）へレイを飛ばし、最初に当たるまでの距離を返す（当たらなければ null）
+function carRay(o,d,far){const B=carParts.body;B.updateMatrixWorld(true);_rc.ray.origin.set(o[0],o[1],o[2]).applyMatrix4(B.matrixWorld);_rc.ray.direction.set(d[0],d[1],d[2]).transformDirection(B.matrixWorld);_rc.near=0;_rc.far=far;const h=_rc.intersectObjects(carRayList(),false);return h.length?h[0].distance:null}
+function seatFit(){const T=carParts.type;if(SEATFIT[T]!==undefined)return SEATFIT[T];const s=VS.seat,fit={x:s[0],y:s[1],z:s[2],floor:null,wall:null,back:null};SEATFIT[T]=fit;
+  try{const y0=s[1]+.42,down=(x,z,ys=y0)=>{const d=carRay([x,ys,z],[0,-1,0],1.6);return d==null?null:ys-d};
+    // 1. 座面：座席のまわりを前後に広く上から測り、基準の高さに近い「平らな面」を座面とみなす（背もたれやハンドルの高さは除く）
+    const rows=[];for(let iz=-7;iz<=9;iz++){const r=[];for(const ix of[-1,0,1]){const h=down(s[0]+ix*.07,s[2]+iz*.06);if(h!=null&&Math.abs(h-s[1])<.13)r.push(h)}rows.push(r.length>=2?r.sort((a,b)=>a-b)[r.length>>1]:null)}
+    const all=rows.filter(v=>v!=null).sort((a,b)=>a-b);
+    if(all.length>=3){const top=all[all.length>>1];fit.y=top;
+      // 座面が続いている範囲（前後）。基準の位置にいちばん近いひと続き
+      let best=null;for(let i=0;i<rows.length;){if(rows[i]==null||Math.abs(rows[i]-top)>.045){i++;continue}let j=i;while(j+1<rows.length&&rows[j+1]!=null&&Math.abs(rows[j+1]-top)<=.045)j++;const z0=s[2]+(i-7)*.06,z1=s[2]+(j-7)*.06,d=z0>s[2]?z0-s[2]:z1<s[2]?s[2]-z1:0,sc=(j-i+1)-d*20;if(!best||sc>best.sc)best={z0,z1,sc};i=j+1}
+      const zm=best?(best.z0+best.z1)/2:s[2];
+      // 2. 背もたれ：座面のまん中から、腰の高さで後ろへ測る
+      const bs=[];for(const dy of[.14,.2,.26])for(const dx of[-.07,0,.07]){const d=carRay([fit.x+dx,top+dy,zm],[0,0,-1],1.0);if(d!=null)bs.push(zm-d)}
+      if(bs.length>=3){bs.sort((a,b)=>a-b);fit.back=bs[bs.length>>1]}
+      if(best){fit.cz0=best.z0;fit.cz1=best.z1}
+      // 3. 足もとの床：座面の前を上から測る（座面より十分低い所）
+      const fz0=(fit.back!=null?fit.back+.2:s[2]),fl=[];for(let iz=5;iz<=12;iz++)for(const dx of[-.12,0,.12]){const h=down(fit.x+dx,fz0+iz*.06,top+.1);if(h!=null&&h<top-.18&&h>top-.75)fl.push(h)}
+      // 床の形が車のデータに無い車もある。そのときは「座面から42cm下」を床とみなす（足が宙に浮いたり、車体の下へ突き抜けたりしないように）
+      fit.floor=top-.42;
+      if(fl.length>=4){fl.sort((a,b)=>a-b);fit.floor=clamp(fl[Math.floor(fl.length*.4)],top-.5,top-.26);
+        // 4. 足先の壁：床の少し上を前へ測る
+        const ws=[];for(const dx of[-.1,.1]){const d=carRay([fit.x+dx,fit.floor+.14,fz0+.45],[0,0,1],1.4);if(d!=null)ws.push(fz0+.45+d)}if(ws.length)fit.wall=Math.min(...ws)}fit.dbg={fl:fl.slice(0,12).map(v=>+v.toFixed(2)),bs:bs.map(v=>+v.toFixed(2))}}
+  }catch(e){console.warn('seat fit',e)}
+  return fit}
+// 足もとの床の高さ（車体の座標）。人の今の位置から前へ足を出した所を上から測る
+function feetFloor(){if(!ch||!carParts)return null;const r=ch.root,k=(mode==='drive'?'d:':'i:')+carParts.type+':'+r.position.x.toFixed(2)+','+r.position.z.toFixed(2)+','+(r.rotation.y||0).toFixed(1);if(ch._ffK===k)return ch._ffV;
+  let v=null;try{const ry=r.rotation.y||0,fx=Math.sin(ry),fz=Math.cos(ry),hy=r.position.y+ch.p.hipY,hs=[];for(const f of[.3,.42,.52])for(const sd of[-.09,.09]){const x=r.position.x+fx*f+fz*sd,z=r.position.z+fz*f-fx*sd,d=carRay([x,hy-.12,z],[0,-1,0],1.2);if(d!=null)hs.push(hy-.12-d)}
+    if(hs.length>=3){hs.sort((a,b)=>a-b);v=hs[Math.floor(hs.length/2)]}}catch(e){}
+  ch._ffK=k;ch._ffV=v;return v}
 function driveIK(){const sg=carParts.swG;if(!sg||!ch||!ch.J.shL||!ch.J.wrL)return;car.updateMatrixWorld(true);const I=_ik,R=(carParts.swR||.185)-.004,dl=clamp(-CAR.steer*.9,-.55,.55);
   for(const[S,s]of[['L',1],['R',-1]]){const sh=ch.J['sh'+S],el=ch.J['el'+S],wr=ch.J['wr'+S],a=Math.abs(el.position.y),b=Math.abs(wr.position.y)+.07;
     sh.getWorldPosition(I.S);I.T.set(s*R*Math.cos(dl),s*R*Math.sin(dl)+.01,-.03);sg.localToWorld(I.T);I.d.subVectors(I.T,I.S);const d=Math.min(I.d.length(),(a+b)*.995);I.d.normalize();
@@ -993,6 +1028,33 @@ function inAvoid(dt,reset){const P_=carParts;if(!P_||!P_.obs||!P_.obs.length||!c
   for(const e of P_.obs)if(e.follow&&e.follow.home){obsBox(e,body);e.o.position.copy(e.home).add(e.follow.off)}
   if(ch.inOff){if(ch.inBase){ch.root.position.copy(ch.inBase).add(ch.inOff)}ch.inOff.multiplyScalar(Math.max(0,1-dt*.5))}
   P_.obsMoved=moved}
+/* ============ 車内を自分で動かす ============
+   スティック／WASD で車内の床を歩ける。家具やかべには当たって止まり（かべ沿いにすべる）、天井が低い車では中腰で進む。
+   位置は車体の座標で持つので、車がゆれたり傾いたりしてもずれない。 */
+let inView='cut',drvPit=0;const CUTP=new THREE.Plane();let cutOn=false;
+function inFloorY(){return VS.glb==='shvan'?.56:VS.glb==='lct'?1.01:VS.Y0-.16}
+function inLayout(){const P=carParts;if(P._lay)return P._lay;const l=VS.liv,X=x=>x*l[0],Z=z=>z*l[1]+l[3],sofa=P.type!=='van',wx=Math.min(VS.HWD-.16,X(.8)),r=.18;
+  const zmin=Z(-.38),zmax=Math.max(zmin+.5,Math.min(Z(.72),VS.seat[2]-.45)),box=[[X(.39),wx+1,Z(-.05),Z(.65),'kitchen']];
+  if(sofa)box.push([-wx-1,X(-.27),Z(-.35),Z(.55),'sofa'],[X(-.27),X(.05),Z(-.2),Z(.4),'table']);
+  const L={r,x0:-wx+r,x1:wx-r,z0:zmin+r,z1:zmax-r,box,floor:inFloorY(),sofa,start:sofa?[(X(.05)+X(.39))/2,Z(.5)]:[X(-.15),Z(.15)],
+    at:{bed:[X(sofa?.22:-.1),zmin],kitchen:[X(.39),Z(.3)],sofa:sofa?[X(-.27),Z(.48)]:null,cab:[sofa?(X(.05)+X(.39))/2:X(0),zmax],door:[wx,Z(-.2)]}};
+  L.stand=VS.ceil-L.floor;return P._lay=L}
+function inCollide(L,p){p.x=clamp(p.x,L.x0,L.x1);p.z=clamp(p.z,L.z0,L.z1);const r=L.r;
+  for(let it=0;it<2;it++)for(const b of L.box){const dx0=p.x-(b[0]-r),dx1=(b[1]+r)-p.x,dz0=p.z-(b[2]-r),dz1=(b[3]+r)-p.z;if(dx0>0&&dx1>0&&dz0>0&&dz1>0){const m=Math.min(dx0,dx1,dz0,dz1);if(m===dx0)p.x=b[0]-r;else if(m===dx1)p.x=b[1]+r;else if(m===dz0)p.z=b[2]-r;else p.z=b[3]+r}}
+  p.x=clamp(p.x,L.x0,L.x1);p.z=clamp(p.z,L.z0,L.z1)}
+function inFreeStart(from){const L=inLayout(),p={x:L.start[0],z:L.start[1]};if(from){p.x=from[0];p.z=from[1]}inCollide(L,p);inSpot={free:1,pose:'stand',p:[p.x,L.floor,p.z],yaw:from&&from[2]!=null?from[2]:Math.PI,v:0};if(ch)ch._ffK=null;placeChar()}
+function inFreeUpdate(dt){const sp=inSpot,L=inLayout();let f=((K.KeyW||K.ArrowUp)?1:0)-((K.KeyS||K.ArrowDown)?1:0)-joy.y,s=((K.KeyD||K.ArrowRight)?1:0)-((K.KeyA||K.ArrowLeft)?1:0)+joy.x;if(G.lock||G.paused){f=0;s=0}
+  const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
+  if(!sp||!sp.free){if(l>.5&&sp!==undefined&&!(G.hooks.inBusy&&G.hooks.inBusy())){const r=ch.root.position;inFreeStart([r.x,r.z,ch.root.rotation.y]);G.hooks.inFree&&G.hooks.inFree()}return}
+  // カメラから見た向きに動く（上＝奥へ）
+  const cy=inView==='cut'?look.yaw+.22:look.yaw,fx=-Math.sin(cy),fz=-Math.cos(cy),mx=fx*f-fz*s,mz=fz*f+fx*s,low=L.stand<ch.p.H+.06,sp0=low?(L.stand<ch.p.H*.82?.45:.65):1.0;
+  const p={x:sp.p[0]+mx*sp0*dt,z:sp.p[2]+mz*sp0*dt};inCollide(L,p);const moved=Math.hypot(p.x-sp.p[0],p.z-sp.p[2])/Math.max(dt,1e-4);sp.p[0]=p.x;sp.p[2]=p.z;sp.v+=((l>.1?Math.min(moved,sp0):0)-sp.v)*Math.min(1,dt*10);
+  if(l>.1){let d=Math.atan2(mx,mz)-sp.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));sp.yaw+=d*Math.min(1,dt*9)}
+  ch.root.position.set(sp.p[0],sp.p[1],sp.p[2]);ch.root.rotation.set(0,sp.yaw,0);ch.inBase=ch.root.position.clone();
+  // 天井の高さに合わせて、まっすぐ・前かがみ・中腰を切りかえる
+  const need=clamp((ch.p.H+.05-L.stand)/ch.p.H,0,.45);ch.crouchT=need}
+// 断面ビュー：車体の屋根より上を描かないようにして、ななめ上から車内を見下ろす
+function setCut(on){if(!carParts)return;if(on===cutOn&&carParts._cut===on)return;cutOn=on;carParts._cut=on;R.localClippingEnabled=true;carParts.body.traverse(o=>{if(!o.isMesh)return;for(let q=o;q;q=q.parent)if(ch&&q===ch.root)return;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!m)continue;m.clippingPlanes=on?[CUTP]:null;m.needsUpdate=true}})}
 function headRoom(dt){if(!ch||!carParts||dt<=0)return;const v=ch.J.head.getWorldPosition(new THREE.Vector3());carParts.body.worldToLocal(v);const top=v.y+.13*ch.p.H/1.6,over=top-(VS.ceil-.03);
   ch.hunch=clamp((ch.hunch||0)+(over>0?over*6*Math.min(dt,.1)*4:(over<-.04?-dt*.3:0)),0,.75)}
 
@@ -1096,6 +1158,10 @@ function animChar(ch,dt,st){
   J.neck.rotation.set(-lean*.5+(p.sen?.1:0),ch.look*.4,0);J.head.rotation.set(-lean*.3,ch.look*.6,Math.sin(t*.7)*.03*idle);
   J.elR.rotation.order='ZYX';if(st.mode==='wave'){shRz=-1.75;shRx=0;elR=0;J.elR.rotation.z+=((-1.39+Math.sin(t*7)*.32)-J.elR.rotation.z)*Math.min(1,dt*14);J.elR.rotation.y+=(-1.57-J.elR.rotation.y)*Math.min(1,dt*10);J.head.rotation.z=.08}else{J.elR.rotation.z*=Math.exp(-dt*12);J.elR.rotation.y*=Math.exp(-dt*12)}
   if(st.mode==='sit'){thL=thR=-1.48;knL=knR=1.42;anL=anR=.05;J.hips.position.y=p.hipY;J.hips.rotation.set(0,0,0);J.spine.rotation.set(-.1,0,0);
+    // 足を床に置く：腰から床までの高さと、前へ出せる長さから、太ももとひざの角度を決める（床を突き抜けたり、宙に浮いたりしないように）
+    if(st.leg&&J.thL){const l1=p.thighL||p.legL*.48,ah=p.ankH||p.legL*.08,l2=p.shinL||Math.max(.1,p.legL-l1-ah),dy=st.leg.f+ah-(p.hipY+J.thL.position.y);
+      if(dy<-.05&&-dy<l1+l2-.02){let dz=l1*.9+l2*.42;if(st.leg.w!=null)dz=Math.min(dz,st.leg.w-.17*p.H/1.6);dz=Math.max(dz,l1*.82);   /* ひざの角度が直角よりきつくならないように */let d=Math.hypot(dy,dz);const mx=l1+l2-.015;if(d>mx){dz=Math.sqrt(Math.max(.01,mx*mx-dy*dy));d=mx}
+        const phi=Math.atan2(dz,-dy),al=Math.acos(clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1)),th=-(phi+al),kn=Math.PI-Math.acos(clamp((l1*l1+l2*l2-d*d)/(2*l1*l2),-1,1));thL=thR=th;knL=knR=kn;anL=anR=-(th+kn)+.04}}
     const s=(st.steer||0)*.5;shLx=-.95+s;shRx=-.95-s;shLz=-.12;shRz=.12;elL=elR=-.6;if(st.row!=null){const r=Math.sin(st.row);shLx=shRx=-.75-.4*r;elL=elR=-.95+.55*r;shLz=.18;shRz=-.18;J.spine.rotation.x=-.02+.14*r}if(st.rest){shLx=shRx=-.42;elL=elR=-.95;shLz=-.05;shRz=.05}J.neck.rotation.set(.08,ch.look*.3,0)}
   // 車内での動作：料理（鍋をかきまぜる）・お茶を飲む・寝転がって休む
   ch.grip=st.act==='tea'?1:(st.hold&&st.hold.pose&&st.mode!=='sit'&&st.mode!=='wave'?(st.hold.grip||1):0);
@@ -1118,6 +1184,9 @@ function animChar(ch,dt,st){
     if(J.phone)J.phone.visible=phoneOn}
   // 地面の高さ合わせ：足もとの地面が基準より高い足は、ひざを曲げて持ち上げ、足首を坂の傾きに合わせる（めり込み防止）
   if(st.fg&&st.mode!=='sit'){const F=st.fg,l=p.thighL||p.legL*.48;for(const S of['L','R']){const a=Math.acos(clamp(1-F[S]/(2*l),-1,1)),pt=F['p'+S];if(S==='L'){thL-=a;knL+=2*a;anL-=a+pt}else{thR-=a;knR+=2*a;anR-=a+pt}}}
+  // 中腰：天井の低い車内では、ひざを曲げて腰を落とし、上体を前へかがめる（体を縮めるのではなく、姿勢で低くなる）
+  {const ct=ch.crouchT||0;ch.crouch=(ch.crouch||0)+(ct-(ch.crouch||0))*Math.min(1,dt*5);const c=ch.crouch;if(c>.004&&st.mode!=='sit'&&!st.act){const lg=p.legL||.8,up=p.H-p.hipY,need=c*p.H,sp=Math.min(.85,Math.acos(clamp(1-need*.32/up,-1,1))),th=Math.acos(clamp(1-need*.68/lg,-1,1));
+    thL-=th;thR-=th;knL+=2*th;knR+=2*th;anL-=th;anR-=th;J.hips.position.y-=need*.68;J.spine.rotation.x+=sp;J.neck.rotation.x-=sp*.45;J.head.rotation.x-=sp*.25}}
   const k_=dt>0?1-Math.exp(-dt*22):0,sm=(o,a,v)=>{o.rotation[a]+=(v-o.rotation[a])*k_};
   sm(J.thL,'x',thL);sm(J.thR,'x',thR);sm(J.knL,'x',knL);sm(J.knR,'x',knR);sm(J.anL,'x',anL);sm(J.anR,'x',anR);
   J.thL.rotation.z=thLz0;J.thR.rotation.z=thRz0;
@@ -1293,7 +1362,7 @@ function buildVan(color,type='van'){
   const PIL=[-.4,.4].map(x=>RBm(.46,.1,.3,.05,std({map:tex('waffle_pique_cotton',2,1.5),color:'#ffffff',roughness:1}),x,1.18,-.65));
   const KIT=[B(.42,.55,.7,woodI,.6,.85,.3),B(.44,.03,.72,std({color:'#f2f2f2',roughness:.4}),.6,1.14,.3),CY(.07,.08,.14,std({color:'#c0392b',roughness:.3,metalness:.4}),.6,1.23,.45)];
   B(.9,.01,.9,std({color:'#5a7a8a',roughness:1}),-.2,.6,.25);
-  if(type!=='van'){B(.5,.4,.9,leather,-.52,.8,.1);B(.12,.5,.9,leather,-.74,1.2,.1);B(.5,.04,.6,woodI,-.1,1.0,.1);CY(.03,.03,.4,chrome,-.1,.8,.1,8)}
+  if(type!=='van'){B(.5,.4,.9,leather,-.52,.8,.1);B(.12,.5,.9,leather,-.74,1.2,.1);B(.32,.04,.6,woodI,-.11,1.26,.1);CY(.03,.03,.64,chrome,-.11,.93,.1,8)}   // テーブルは、ソファに座ったひざが下に入る高さ・通路をふさがない幅にする
   P=body;
   const ceil=new THREE.Mesh(new THREE.PlaneGeometry(HWD*1.75*(T.shell?1.2:1),(T.shell?3.2:3.9)),std({color:'#e9e1d2',roughness:1}));ceil.rotation.x=Math.PI/2;ceil.position.set(0,T.ceil,T.shell?-.85:-.3);body.add(ceil);
   const lan=new THREE.Mesh(new THREE.SphereGeometry(.06,12,10),new THREE.MeshStandardMaterial({color:'#ffd9a0',emissive:'#ffb35a',emissiveIntensity:1}));lan.position.set(0,T.ceil-.12,-.7);body.add(lan);
@@ -1340,7 +1409,7 @@ const PCK=roadAt(0.03,1,28);{const[a,b]=toWorld(4,4,PCK.yaw);CAR.x=PCK.x+a;CAR.z
 function rebuildChar(){const old=ch;ch=buildChar(SV.cfg);if(old){old.skel&&old.skel.dispose();old.root.parent&&old.root.parent.remove(old.root);old.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   placeChar();}
 let inSpot=null;   // 車内での居場所：{p:[x,y,z],yaw,pose:'sit'|'lie'|'stand',cam:[x,y,z]}
-function setInSpot(o){inSpot=o;if(mode==='inside'){look.yaw=o&&o.look!=null?o.look:0;look.pitch=o&&o.pitch!=null?o.pitch:0;placeChar()}}
+function setInSpot(o){inSpot=o;if(ch){ch._ffK=null;ch.crouchT=0}if(mode==='inside'){if(inView!=='cut'){look.yaw=o&&o.look!=null?o.look:0;look.pitch=o&&o.pitch!=null?o.pitch:0}placeChar()}}
 // 取り込んだモデルの首と頭の動き：ときどき左右を見たり、少しうなずいたり。歩くと軽く揺れる（一人称・運転席視点では動かさない）
 function aiHead(ch,dt,st){const a=ch.aih||(ch.aih={t:.5,y:0,p:0,r:0,ty:0,tp:0,tr:0}),J=ch.J;if(!J.hc.visible)return;
   a.t-=dt;if(a.t<0){a.t=1.6+Math.random()*3.4;const q=Math.random();a.ty=q<.3?0:(Math.random()-.5)*(mode==='drive'?.5:1.1);a.tp=(Math.random()-.4)*.28;a.tr=(Math.random()-.5)*.14}
@@ -1348,7 +1417,11 @@ function aiHead(ch,dt,st){const a=ch.aih||(ch.aih={t:.5,y:0,p:0,r:0,ty:0,tp:0,tr
   const w=mode==='walk'&&W.v>.3?Math.min(1,W.v/2):0,nod=Math.sin((ch.ph||0)*2)*.035*w;
   J.neck.rotation.y+=a.y*.45;J.head.rotation.y+=a.y*.55;J.neck.rotation.x+=a.p*.4;J.head.rotation.x+=a.p*.6+nod;J.head.rotation.z+=a.r}
 function placeChar(){if(!ch)return;
-  if(mode==='drive'){carParts.body.add(ch.root);ch.root.position.set(VS.seat[0],VS.seat[1]+ch.p.rTh*.8-ch.p.hipY,VS.seat[2]);ch.root.rotation.set(0,0,0)}
+  if(mode==='drive'){carParts.body.add(ch.root);const sf=seatFit(),hd=.115*ch.p.H/1.6;   // hd：腰の中心から背中の面までの厚み
+    let hz=sf.back!=null?sf.back+hd+.02:sf.z;if(sf.cz0!=null)hz=clamp(hz,sf.cz0+.04,Math.max(sf.cz0+.04,sf.cz1-.2));
+    // ハンドルが遠い車では、背もたれから少しだけ（最大12cm）前に座って、腕が伸びきらないようにする
+    if(sf.back!=null&&carParts.swG){carParts.body.updateMatrixWorld(true);const w=carParts.swG.getWorldPosition(new THREE.Vector3());carParts.body.worldToLocal(w);hz=clamp(w.z-.47*ch.p.H/1.6,hz,hz+.12)}
+    ch.root.position.set(sf.x,sf.y+ch.p.rTh*.8-ch.p.hipY,hz);ch.root.rotation.set(0,0,0)}
   else if(mode==='inside'){carParts.body.add(ch.root);const sp=inSpot||{p:VS.inPos,yaw:0,pose:'sit'},q=sp.p;
     if(sp.pose==='lie'){   // 上体を起こした姿勢から、腰を軸にゆっくり後ろへ倒れて寝転がる
       const yq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI+(sp.yaw||0)),rc=sp.rc||0,qL=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0)).premultiply(yq).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rc)),e0=sp.e==null?1:sp.e,e=e0*e0*(3-2*e0);
@@ -1409,14 +1482,14 @@ $('#bDress').onclick=()=>{if(mode==='drive'){if(Math.abs(CAR.vx)>1){toast('停�
 $('#bSnd').onclick=()=>{audioInit();SND.on=!SND.on;$('#bSnd').textContent=SND.on?'音 ON':'音 OFF';if(SND.g)SND.g.gain.value=SND.on?1:0};
 
 const VN={chase:'車：後ろから（三人称）',driver:'車：運転席（一人称）',cabin:'車：車内リビング',tp:'徒歩：三人称',fp:'徒歩：一人称'};
-function cycleView(){if(mode==='drive'){dView=dView==='chase'?'driver':dView==='driver'?'cabin':'chase'}else if(mode==='walk'){wView=wView==='tp'?'fp':'tp'}look.yaw=0;look.pitch=0;updView()}
-function updView(){$('#view').textContent=mode==='inside'?'車内リビング':mode==='drive'?VN[dView]:VN[wView];$('#bRide').innerHTML=(mode==='inside'?'外に出る':mode==='drive'?'降りる':'乗る')+' <small>F</small>';
+function cycleView(){if(mode==='inside'){inView=inView==='cut'?'cabin':'cut';toast(inView==='cut'?'断面ビュー（屋根をはずして上から）':'車内カメラ')}else if(mode==='drive'){dView=dView==='chase'?'driver':dView==='driver'?'cabin':'chase'}else if(mode==='walk'){wView=wView==='tp'?'fp':'tp'}look.yaw=0;look.pitch=0;updView()}
+function updView(){$('#view').textContent=mode==='inside'?(inView==='cut'?'断面ビュー':'車内カメラ'):mode==='drive'?VN[dView]:VN[wView];$('#bRide').innerHTML=(mode==='inside'?'外に出る':mode==='drive'?'降りる':'乗る')+' <small>F</small>';
   $('#meter').classList.toggle('hide',mode!=='drive');$('#gas').classList.toggle('hide',mode!=='drive');$('#pbB').classList.toggle('hide',mode!=='drive');document.body.classList.toggle('drv',mode==='drive');$('#brk').classList.toggle('hide',mode!=='drive');$('#runB').classList.toggle('hide',mode!=='walk')}
 
 /* ============ ride / exit ============ */
 function doorPoint(){const[a,b]=toWorld(-(VS.HWD+(VS.shell?.25:0)+.65),VS.seat[2],CAR.yaw);return[CAR.x+a,CAR.z+b]}
 function ride(){if(mode==='inside'){exitInside();return}if(mode==='drive')exitCar();else if(mode==='walk'){const[dx,dz]=doorPoint();if(Math.hypot(W.x-dx,W.z-dz)<3.2||Math.hypot(W.x-CAR.x,W.z-CAR.z)<3.3)enterCar();else toast('車の運転席側（右側）に近づくと乗れます')}}
-function enterInside(){inSpot=null;mode='inside';look.yaw=0;look.pitch=0;placeChar();updView();toast('車内でひと休み。F キー（「外に出る」）で外へ')}
+function enterInside(){mode='inside';look.yaw=0;look.pitch=0;if(ch)ch.camT=null;inFreeStart();updView();toast(TOUCH?'車内では、スティックで歩けます。家具に近づくとボタンが出ます':'車内では WASD で歩けます。家具に近づいて E キーで使えます')}
 function exitInside(){const d=carParts.doors||{},rear=d.rear&&d.rear.o>.5&&!(d.slide&&d.slide.o>.5);const[a,b]=rear?toWorld(0,VS.tail-1.1,CAR.yaw):toWorld(VS.HWD+(VS.shell?.25:0)+1.0,VS.entryZ!=null?VS.entryZ-.5:VS.shell?.1:-.2,CAR.yaw);if(d.entry&&!rear){d.entry.t=1;d.entry.h=2.2}W.x=CAR.x+a;W.z=CAR.z+b;W.y=footGY(W.x,W.z);W.yaw=CAR.yaw+(rear?Math.PI:Math.PI/2);W.camYaw=W.yaw;mode='walk';look.pitch=0;placeChar();updView()}
 function drvDoor(h){const d=carParts.doors&&carParts.doors.driver;if(d){d.t=1;d.h=h}}
 function enterCar(){if(ped.setGas)ped.setGas(0);mode='drive';drvDoor(1.3);dView=dView||'chase';look.yaw=0;look.pitch=0;placeChar();updView();toast('乗車しました。W/↑でアクセル')}
@@ -1532,7 +1605,7 @@ function walkUpdate(dt){
   ch.root.position.set(W.x,W.y,W.z);ch.root.rotation.y=W.yaw}
 
 /* ============ camera ============ */
-const V3=new THREE.Vector3(),V4=new THREE.Vector3(),Q1=new THREE.Quaternion(),E1=new THREE.Euler(0,0,0,'YXZ');
+const V3=new THREE.Vector3(),V4=new THREE.Vector3(),V5=new THREE.Vector3(),Q1=new THREE.Quaternion(),E1=new THREE.Euler(0,0,0,'YXZ');
 let chaseYaw=0,camInit=false;
 function camUpdate(dt){
   if(G.hooks.cam&&G.hooks.cam(dt))return;
@@ -1542,6 +1615,12 @@ function camUpdate(dt){
     cam.position.set(tgt.x+Math.sin(yaw+side)*Math.cos(pit)*d,tgt.y+Math.sin(pit)*d,tgt.z+Math.cos(yaw+side)*Math.cos(pit)*d);cam.lookAt(tgt);
     if(innerWidth>760){const[rx,rz]=toWorld(-1,0,yaw+Math.PI);cam.position.x+=rx*d*.0;cam.position.z+=rz*d*.0}
     cam.fov=lerp(cam.fov,crZoom<.6?30:40,.2);cam.updateProjectionMatrix();return}
+  if(mode==='inside'&&inView==='cut'&&ch){car.updateMatrixWorld(true);const B=carParts.body,L=inLayout(),r=ch.root.position,lie=inSpot&&inSpot.pose==='lie';
+    // 見る先は人の胸のあたり。車体の屋根を切り取って、ななめ上から見下ろす（ドラッグで回りこめる）
+    const hc=ch.J.spine.getWorldPosition(V4).clone();B.worldToLocal(hc);ch.camT=ch.camT||hc.clone();ch.camT.lerp(hc,.12);const pt=clamp(.95+look.pitch,.45,1.35),ya=look.yaw+.22,D=lie?2.5:2.15+Math.max(0,L.stand-1.5)*.5;
+    V4.set(ch.camT.x+Math.sin(ya)*Math.cos(pt)*D,ch.camT.y+Math.sin(pt)*D,ch.camT.z+Math.cos(ya)*Math.cos(pt)*D);B.localToWorld(V4);cam.position.copy(V4);V5.copy(ch.camT);B.localToWorld(V5);cam.up.set(0,1,0);cam.lookAt(V5);cam.fov=lerp(cam.fov,52,.1);cam.updateProjectionMatrix();
+    V5.set(0,VS.ceil-.04,0);B.localToWorld(V5);V4.set(0,-1,0).transformDirection(B.matrixWorld);CUTP.setFromNormalAndCoplanarPoint(V4,V5);setCut(true);return}
+  setCut(false);
   if(mode==='inside'){car.updateMatrixWorld(true);{const cq=(inSpot&&inSpot.cam)||VS.cabin;V4.set(cq[0],cq[1],cq[2])}carParts.body.localToWorld(V4);cam.position.copy(V4);E1.set(look.pitch-.25,look.yaw,0,'YXZ');Q1.setFromEuler(E1);cam.quaternion.copy(car.quaternion).multiply(Q1);cam.fov=lerp(cam.fov,80,.1);cam.updateProjectionMatrix();return}
   if(mode==='drive'){const c=CAR;
     if(dView==='chase'){if(!camInit){chaseYaw=c.yaw;camInit=true}let d=c.yaw-chaseYaw;d=Math.atan2(Math.sin(d),Math.cos(d));chaseYaw+=d*(1-Math.exp(-dt*3.2));
@@ -1553,9 +1632,12 @@ function camUpdate(dt){
       if(c.hit>0){cam.position.x+=(Math.random()-.5)*c.hit*.4;cam.position.y+=(Math.random()-.5)*c.hit*.4}
       cam.lookAt(tgt);cam.fov=lerp(cam.fov,60+Math.abs(c.vx)*.25,.1)}
     else{car.updateMatrixWorld(true);
-      if(dView==='driver'){ch.J.hc.getWorldPosition(V4);const[fx,fz]=toWorld(0,1,c.yaw);V4.x+=fx*ch.p.rh*.6;V4.z+=fz*ch.p.rh*.6;V4.y+=.02;cam.position.copy(V4);cam.fov=lerp(cam.fov,72,.1)}
+      if(dView==='driver'){ch.J.hc.getWorldPosition(V4);const[fx,fz]=toWorld(0,1,c.yaw);let ef=ch.p.rh*.6;drvPit=0;
+        // ハンドルが体に近い車では、目の位置を少し後ろへ引き、視線を少し下げて、ハンドルと手が視界の下に入るようにする
+        if(carParts.swG){carParts.swG.getWorldPosition(V5);const dh=(V5.x-V4.x)*fx+(V5.z-V4.z)*fz,bk=clamp(.44-dh,0,.13);ef-=bk;drvPit=clamp(Math.atan2(V4.y-V5.y,Math.max(.1,dh+bk))-.5,0,.15)}
+        V4.x+=fx*ef;V4.z+=fz*ef;V4.y+=.02;cam.position.copy(V4);cam.fov=lerp(cam.fov,72,.1)}
       else{V4.set(VS.cabin[0],VS.cabin[1],VS.cabin[2]);carParts.body.localToWorld(V4);cam.position.copy(V4);cam.fov=lerp(cam.fov,80,.1)}
-      E1.set(look.pitch+(dView==='driver'?-.08:-.32),Math.PI+look.yaw+(dView==='cabin'?Math.PI:0),0,'YXZ');Q1.setFromEuler(E1);cam.quaternion.copy(car.quaternion).multiply(Q1);
+      E1.set(look.pitch+(dView==='driver'?-.08-drvPit:-.32),Math.PI+look.yaw+(dView==='cabin'?Math.PI:0),0,'YXZ');Q1.setFromEuler(E1);cam.quaternion.copy(car.quaternion).multiply(Q1);
       if(c.hit>0)cam.position.y+=(Math.random()-.5)*c.hit*.1}
     cam.updateProjectionMatrix();return}
   // walk
@@ -1664,13 +1746,15 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();let dt=M
   if(mode==='drive'||Math.abs(CAR.vx)>0)carUpdate(dt);else carUpdate(dt);
   if(mode==='walk')walkUpdate(dt);
   if(ch){let st;
-    if(mode==='inside'){if(inSpot&&inSpot.pose==='lie'&&inSpot.e!=null&&inSpot.e<1){inSpot.t0=inSpot.t0||performance.now();inSpot.e=Math.min(1,(performance.now()-inSpot.t0)/1400);placeChar()}if(inSpot&&inSpot.pose==='lie'&&Math.abs((inSpot.roll||0)-(inSpot.rc||0))>.002){const nw=performance.now(),el=Math.min(.25,(nw-(inSpot.tr||nw))/1000);inSpot.tr=nw;inSpot.rc=(inSpot.rc||0)+((inSpot.roll||0)-(inSpot.rc||0))*Math.min(1,el*1.8);placeChar()}else if(inSpot)inSpot.tr=0;st=inSpot&&inSpot.pose!=='sit'?{mode:'walk',v:0,lookAt:0,act:inSpot.act==='lie'&&Math.abs(inSpot.rc||0)>.6?'lieS':inSpot.act}:{mode:'sit',rest:inSpot&&inSpot.work?0:1,v:0,steer:0,act:inSpot&&inSpot.act,lookAt:inSpot?0:clamp(look.yaw,-.7,.7)*.5};W.x=CAR.x;W.z=CAR.z;W.y=CAR.y}
+    if(mode==='inside')inFreeUpdate(rdt||dt);else if(ch.crouchT)ch.crouchT=0;
+    if(mode==='inside'){if(inSpot&&inSpot.pose==='lie'&&inSpot.e!=null&&inSpot.e<1){inSpot.t0=inSpot.t0||performance.now();inSpot.e=Math.min(1,(performance.now()-inSpot.t0)/1400);placeChar()}if(inSpot&&inSpot.pose==='lie'&&Math.abs((inSpot.roll||0)-(inSpot.rc||0))>.002){const nw=performance.now(),el=Math.min(.25,(nw-(inSpot.tr||nw))/1000);inSpot.tr=nw;inSpot.rc=(inSpot.rc||0)+((inSpot.roll||0)-(inSpot.rc||0))*Math.min(1,el*1.8);placeChar()}else if(inSpot)inSpot.tr=0;st=inSpot&&inSpot.pose!=='sit'?{mode:'walk',v:inSpot.free?inSpot.v:0,lookAt:0,act:inSpot.act==='lie'&&Math.abs(inSpot.rc||0)>.6?'lieS':inSpot.act}:{mode:'sit',rest:inSpot&&inSpot.work?0:1,v:0,steer:0,act:inSpot&&inSpot.act,lookAt:inSpot?0:clamp(look.yaw,-.7,.7)*.5};W.x=CAR.x;W.z=CAR.z;W.y=CAR.y;if(inSpot&&inSpot.free){ch.root.getWorldPosition(V4);W.x=V4.x;W.z=V4.z}}
     else if(mode==='drive')st={mode:'sit',v:0,steer:CAR.steer/.6,lookAt:dView==='driver'?null:look.yaw*.0};
     else if(mode==='creator'){const isG=!!GEST[crPose];st={mode:isG?'idle':crPose==='walk'||crPose==='run'?'walk':crPose,v:crPose==='walk'?1.3:crPose==='run'?4:0,lookAt:crPose==='idle'?clamp(look.yaw,-.7,.7)*.8:0,gest:isG?crPose:null,auto:crPose==='idle'};if(crPose==='sit')st.mode='sit';
       ch.root.position.set(W.x,W.y+(crPose==='sit'?-(ch.p.hipY-ch.p.rTh*.8)+.45:0),W.z);ch.root.rotation.y=W.yaw}
     else if(G.boat)st={mode:'sit',v:0,steer:0,rest:false,row:G.boat.row||0};
     else st={mode:'walk',v:W.v,auto:true};
     if((mode==='walk'&&!G.boat)||mode==='creator'){st.fg=footProbe(ch,W.y,dt);st.hold=ch.hold||null;if(st.hold&&!st.gest)st.auto=false}   // 物を持っているあいだは、腕を大きく動かす自動のしぐさは休む
+    if(st.mode==='sit'&&(mode==='drive'||mode==='inside')&&!G.boat){const fl=mode==='drive'?seatFit().floor:null,f2=fl!=null?fl:feetFloor();if(f2!=null){const sf=mode==='drive'?seatFit():null;st.leg={f:f2-ch.root.position.y,w:sf&&sf.wall!=null?sf.wall-ch.root.position.z:null}}}
     animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;if(mode==='inside')inAvoid(rdt||dt);else if(carParts&&carParts.obsMoved)inAvoid(0,true);
     ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?(ch.hhS||1):.001);if(ch.ai){aiHead(ch,dt,st);AIM.blink(ch,dt)}}
   G.hooks.update&&G.hooks.update(dt,rdt,now);
@@ -1702,8 +1786,8 @@ drawMini();drawSpeedo();
 let started=false,boot=false;
 function finishLoad(){if(started||!boot)return;started=true;$('#load').style.display='none';if(G.hooks.start)G.hooks.start();else openCreator();window.__ready=true}
 setTimeout(()=>{if(!started){$('#lmsg').textContent='読み込みに時間がかかっています…';setTimeout(()=>{loaded=true;finishLoad()},4000)}},12000);
-G.rebuildChar=()=>rebuildChar();G.fieldAt=fieldAt;G.tfld=tfld;G.resetCar=resetCar;Object.assign(G,{gable,roofTrim,vary,pbr,benchB,binoc,gazebo,stoneMark,obb,PLAT,plat,wbox,NIGHT_M});G.buildChar=buildChar;G.animChar=animChar;G.footProbe=footProbe;G.surfAt=surfAt;G.GEST=GEST;G.CARS=CARS;Object.assign(G,{THREE,scene,cam,R,sun,hemi,sunDir,CAR,W,SV,save,POI,RP,RN,RL,HW,WS,TH,TN,TS,tcol,terrH,groundY,roadQ,roadAt,toWorld,toLocal,clamp,lerp,sstep,hash,fbm,vnoise,addCol,nearCols,circleHit,toast,terrain,VSPEC,rebuildCar,tex,MAT,std,box,cyl,grp,textTex,board,K,joy,TOUCH,SND,audioInit,water,flames,VEND,XR,P_POP,P_PASS,P_DV,P_LAKE,P_CAMP,P_OBS,P_TREE,P_LAV,P_FLW,PCK,GRAVEL,SWAY,look,enterCar,exitCar,openCreator,closeCreator,updView,cycleView,ride,horn,thump,placeChar,doorPoint,enterInside,exitInside,setInSpot,RoundedBoxGeometry});
-Object.defineProperties(G,{carParts:{get(){return carParts}},car:{get(){return car}},VS:{get(){return VS}},mode:{get(){return mode},set(v){mode=v}},ch:{get(){return ch}},dView:{get(){return dView}},wView:{get(){return wView}},fireL:{get(){return fireL}}});
+G.rebuildChar=()=>rebuildChar();G.fieldAt=fieldAt;G.tfld=tfld;G.resetCar=resetCar;Object.assign(G,{gable,roofTrim,vary,pbr,benchB,binoc,gazebo,stoneMark,obb,PLAT,plat,wbox,NIGHT_M});G.buildChar=buildChar;G.animChar=animChar;G.footProbe=footProbe;G.surfAt=surfAt;G.GEST=GEST;G.CARS=CARS;Object.assign(G,{THREE,scene,cam,R,sun,hemi,sunDir,CAR,W,SV,save,POI,RP,RN,RL,HW,WS,TH,TN,TS,tcol,terrH,groundY,roadQ,roadAt,toWorld,toLocal,clamp,lerp,sstep,hash,fbm,vnoise,addCol,nearCols,circleHit,toast,terrain,VSPEC,rebuildCar,tex,MAT,std,box,cyl,grp,textTex,board,K,joy,TOUCH,SND,audioInit,water,flames,VEND,XR,P_POP,P_PASS,P_DV,P_LAKE,P_CAMP,P_OBS,P_TREE,P_LAV,P_FLW,PCK,GRAVEL,SWAY,look,enterCar,exitCar,openCreator,closeCreator,updView,cycleView,ride,horn,thump,placeChar,doorPoint,enterInside,exitInside,setInSpot,inLayout,inFreeStart,RoundedBoxGeometry});
+Object.defineProperties(G,{SEATFIT:{get(){return SEATFIT}},inSpot:{get(){return inSpot}},inView:{get(){return inView}},carParts:{get(){return carParts}},car:{get(){return car}},VS:{get(){return VS}},mode:{get(){return mode},set(v){mode=v}},ch:{get(){return ch}},dView:{get(){return dView}},wView:{get(){return wView}},fireL:{get(){return fireL}}});
 try{await import('./plus.js')}catch(e){console.error('plus',e)}
 boot=true;if(loaded)finishLoad();
 tick();

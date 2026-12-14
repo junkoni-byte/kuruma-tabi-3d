@@ -14,6 +14,8 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
   // 腕と体（または脚）が触れ合って皮膚がつながっている所は切り離し、腕側・体側それぞれの切り口をふたでふさぐ
   // （腕を動かしても、皮膚が膜のように引き伸ばされたり、体にくっついたままにならないように）
+  // 表裏が逆向きになっている三角形を直す（そのままだと、そこだけ光の当たり方が逆になって白く浮いて見える）
+  if(rig.flip&&geo.index){const ix=geo.index.array;for(const t of rig.flip){const a=ix[t*3+1];ix[t*3+1]=ix[t*3+2];ix[t*3+2]=a}geo.index.needsUpdate=true}
   if(rig.cutT){const q=atob(rig.cutT),a8=new Uint8Array(q.length);for(let i=0;i<q.length;i++)a8[i]=q.charCodeAt(i);const cut=new Set(new Uint32Array(a8.buffer));
     const C=rig.capC||[],T=rig.capT||[],m=C.length+T.length*2,A=geo.attributes,nn=n+m;
     const grow=(at,k,Ty)=>{const o=new Ty(nn*k);o.set(at.array.length===n*k?at.array:at.array.subarray(0,n*k));return o};
@@ -46,8 +48,8 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
   // あごのふち〜耳の下：顔の面のふちが、のこぎりの歯のようにとがった形になっている所を見つけて、頂点をならす（髪の束は動かさない）
   if(this.reg){const A=geo.attributes.position,U=geo.attributes.uv,ix=geo.index.array,N=A.count,key=new Map(),id=new Uint32Array(N),P=[],Rg=this.reg,RW=Rg.width,RH=Rg.height;
     for(let i=0;i<N;i++){const k=Math.round(A.getX(i)*2e5)+','+Math.round(A.getY(i)*2e5)+','+Math.round(A.getZ(i)*2e5);let q=key.get(k);if(q===undefined){q=P.length/3;key.set(k,q);P.push(A.getX(i),A.getY(i),A.getZ(i))}id[i]=q}
-    const M=P.length/3,hair=new Uint8Array(M),nb=Array.from({length:M},()=>new Set()),ns=new Float32Array(M*3),mn=new Float32Array(M).fill(1),fn=[];
-    for(let i=0;i<N;i++){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH)));if((Rg.data[(py*RW+px)*4]>>5)===2)hair[id[i]]=1}
+    const M=P.length/3,skin=new Uint8Array(M),hair=new Uint8Array(M),nb=Array.from({length:M},()=>new Set()),ns=new Float32Array(M*3),mn=new Float32Array(M).fill(1),fn=[];
+    for(let i=0;i<N;i++){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH)));const v_=Rg.data[(py*RW+px)*4],c_=v_>>5,b_=v_&31;if(c_===2)hair[id[i]]=1;else if(c_===1&&(b_===12||b_===13||b_===15||b_===16))skin[id[i]]=1;else if(b_>=4&&b_<=11)hair[id[i]]=1}   // 腕・手（指）は動かさない
     const va=new THREE.Vector3(),vb=new THREE.Vector3(),vc=new THREE.Vector3();
     for(let t=0;t<ix.length;t+=3){const a=id[ix[t]],b=id[ix[t+1]],c=id[ix[t+2]];nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b);va.fromArray(P,a*3);vb.fromArray(P,b*3).sub(va);vc.fromArray(P,c*3).sub(va);vb.cross(vc).normalize();fn.push(vb.x,vb.y,vb.z);for(const q of[a,b,c]){ns[q*3]+=vb.x;ns[q*3+1]+=vb.y;ns[q*3+2]+=vb.z}}
     for(let t=0;t<ix.length;t+=3)for(let k=0;k<3;k++){const q=id[ix[t+k]],l=Math.hypot(ns[q*3],ns[q*3+1],ns[q*3+2])||1,d=(fn[t]*ns[q*3]+fn[t+1]*ns[q*3+1]+fn[t+2]*ns[q*3+2])/l;if(d<mn[q])mn[q]=d}
@@ -59,10 +61,28 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
   // 法線を作り直す：テクスチャの継ぎ目で頂点が分かれている所も、同じ位置なら同じ法線にする（継ぎ目が線になって見えないように）
   {const A=geo.attributes.position,ix=geo.index.array,N=A.count,key=new Map(),id=new Uint32Array(N);let m=0;
     for(let i=0;i<N;i++){const k=Math.round(A.getX(i)*2e5)+','+Math.round(A.getY(i)*2e5)+','+Math.round(A.getZ(i)*2e5);let j=key.get(k);if(j===undefined){j=m++;key.set(k,j)}id[i]=j}
-    const acc=new Float64Array(m*3),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
-    for(let t=0;t<ix.length;t+=3){a.fromBufferAttribute(A,ix[t]);b.fromBufferAttribute(A,ix[t+1]);c.fromBufferAttribute(A,ix[t+2]);b.sub(a);c.sub(a);b.cross(c);for(let k=0;k<3;k++){const j=id[ix[t+k]]*3;acc[j]+=b.x;acc[j+1]+=b.y;acc[j+2]+=b.z}}
-    const nr=new Float32Array(N*3);for(let i=0;i<N;i++){const j=id[i]*3,l=Math.hypot(acc[j],acc[j+1],acc[j+2])||1;nr[i*3]=acc[j]/l;nr[i*3+1]=acc[j+1]/l;nr[i*3+2]=acc[j+2]/l}
+    // 法線は、ごく近い頂点（0.5mm以内。すき間のある継ぎ目）もまとめて平均する：継ぎ目が光の当たり方で線に見えないように
+    const kn=new Map(),idn=new Uint32Array(N);let mn_=0;for(let i=0;i<N;i++){const k=Math.round(A.getX(i)*2000)+','+Math.round(A.getY(i)*2000)+','+Math.round(A.getZ(i)*2000);let j=kn.get(k);if(j===undefined){j=mn_++;kn.set(k,j)}idn[i]=j}
+    const mag=new Float64Array(mn_),N0=geo.attributes.normal;
+    let acc=new Float64Array(mn_*3);const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+    // 面の向き（頂点の並び順）が、まわりの面と逆になっている三角形は並び順を直す。そのうえで法線を作り直す（向きが逆の面だけ白く浮いて見えるのを防ぐ）
+    for(let pass=0;pass<3;pass++){acc=new Float64Array(mn_*3);mag.fill(0);const fnv=new Float32Array(ix.length);
+      for(let t=0;t<ix.length;t+=3){a.fromBufferAttribute(A,ix[t]);b.fromBufferAttribute(A,ix[t+1]);c.fromBufferAttribute(A,ix[t+2]);b.sub(a);c.sub(a);b.cross(c);fnv[t]=b.x;fnv[t+1]=b.y;fnv[t+2]=b.z;const bl=b.length();for(let k=0;k<3;k++){const j=idn[ix[t+k]]*3;acc[j]+=b.x;acc[j+1]+=b.y;acc[j+2]+=b.z;mag[j/3]+=bl}}
+      if(pass===2)break;let nf=0;
+      // 直すのは髪と頭まわりだけ（服のすそなど、もともと折り返しのある所は触らない）
+      if(!this._hv&&this.reg){const U=geo.attributes.uv,Rg=this.reg,RW=Rg.width,RH=Rg.height,hv=this._hv=new Uint8Array(N);for(let i=0;i<N;i++){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH)));if((Rg.data[(py*RW+px)*4]>>5)===2||A.getY(i)>.8)hv[i]=1}}
+      const hv=this._hv;
+      for(let t=0;t<ix.length;t+=3){if(hv&&!(hv[ix[t]]||hv[ix[t+1]]||hv[ix[t+2]]))continue;let sx=0,sy=0,sz=0;for(let k=0;k<3;k++){const j=idn[ix[t+k]]*3;sx+=acc[j];sy+=acc[j+1];sz+=acc[j+2]}
+        sx-=3*fnv[t];sy-=3*fnv[t+1];sz-=3*fnv[t+2];   // 自分の面をのぞいた、まわりの向き
+        const l=Math.hypot(sx,sy,sz),fl=Math.hypot(fnv[t],fnv[t+1],fnv[t+2]);if(l>1e-12&&fl>0&&(sx*fnv[t]+sy*fnv[t+1]+sz*fnv[t+2])/(l*fl)<-.3){const q=ix[t+1];ix[t+1]=ix[t+2];ix[t+2]=q;nf++}}
+      if(!nf)break;geo.index.needsUpdate=true}
+    const nr=new Float32Array(N*3);for(let i=0;i<N;i++){const j=idn[i]*3,l=Math.hypot(acc[j],acc[j+1],acc[j+2]);
+      // 表と裏の面が重なって向きが打ち消し合う所（平均がほぼゼロ）は、元データの法線をそのまま使う（面がまっ白に光るのを防ぐ）
+      if(l<.3*mag[j/3]||!l){if(N0){nr[i*3]=N0.getX(i);nr[i*3+1]=N0.getY(i);nr[i*3+2]=N0.getZ(i)}else nr[i*3+1]=1;continue}
+      nr[i*3]=acc[j]/l;nr[i*3+1]=acc[j+1]/l;nr[i*3+2]=acc[j+2]/l}
     geo.setAttribute('normal',new THREE.BufferAttribute(nr,3));this.weld=id;this.weldN=m}
+  mat.metalnessMap=null;mat.roughnessMap=null;mat.metalness=0;mat.roughness=.86;   // つやの画像も使わず、肌や布らしい落ち着いた質感にそろえる（面がぎらっと白く光るのを防ぐ）
+  mat.normalMap=null;   // 元データの凹凸用の画像（法線マップ）は、テクスチャの継ぎ目に沿って縫い目のような筋が出るので使わない
   mat.side=THREE.DoubleSide;mat.shadowSide=THREE.BackSide;   /* 自分の影で髪がギザギザに黒くならないように */
   this.geo=geo;this.mat=mat;this.rig=rig;this.ready=true})();return this._p};
 
@@ -133,10 +153,10 @@ AIM.defPt=function(x,y,z,hair,head,c){const F=this.rig.face;if(!F||y<.76)return[
   if(cn&&head&&!hair&&z>.005&&b<-.005&&b>-.095&&Math.abs(a)<.06){const w=Math.min(1,(-.005-b)/.035)*(1-(a/.06)**2);b-=cn*.014*w;z+=cn*.004*w}
   // 表情：口角・まゆ・目の開き方を、顔の正中線に対して左右対称に動かす
   if(ex&&head&&!hair&&z>.03){const A=Math.abs(a),sg=a<0?-1:1,G=(da,db,sd)=>Math.exp(-(da*da+db*db)/(2*sd*sd)),mc=G(A-.012,b+.035,.007),bi=G(A-.009,b-.016,.008),bo2=G(A-.03,b-.016,.009),ey=Math.max(0,1-Math.hypot(A-ea,b)/.02),lo=G(A,b+.045,.012);
-    if(ex==='smile'){b+=.0045*mc;a+=sg*.002*mc;const ck=G(A-.024,b+.022,.012);b+=.002*ck;z+=.0015*ck;b-=b*.22*ey}
-    else if(ex==='serious'){b-=.0032*bi;b+=.0015*bo2;b-=.0012*mc;b-=b*.1*ey}
-    else if(ex==='surprise'){b+=b*.22*ey;b+=.004*(bi+bo2*.8);b-=.0035*lo;a-=sg*.0015*mc}
-    else if(ex==='sad'){b+=.0035*bi;b-=.002*bo2;b-=.004*mc;b-=b*.08*ey}}
+    if(ex==='smile'){b+=.006*mc;a+=sg*.0028*mc;const ck=G(A-.024,b+.022,.012);b+=.002*ck;z+=.0015*ck;b-=b*.26*ey}
+    else if(ex==='serious'){b-=.0042*bi;b+=.002*bo2;b-=.0016*mc;b-=b*.1*ey}
+    else if(ex==='surprise'){b+=b*.22*ey;b+=.0052*(bi+bo2*.8);b-=.0045*lo;a-=sg*.0015*mc}
+    else if(ex==='sad'){b+=.0045*bi;b-=.0026*bo2;b-=.0052*mc;b-=b*.08*ey}}
   return[Mx+a*Rx+b*Ux,My+a*Ry+b*Uy,z]};
 AIM.shape=function(ge,c){if(!(c.aiEye||c.aiFaceW||c.aiChin||(c.aiExp&&c.aiExp!=='orig')))return;const A=ge.attributes.position,U=ge.attributes.uv,R=this.reg,W=R?R.width:0,H=R?R.height:0;
   // 同じ位置に重なった頂点（テクスチャの継ぎ目）は同じだけ動かすよう、位置ごとに「髪か」「頭か」をまとめておく
@@ -190,19 +210,19 @@ AIM.mkSkirt=function(kind,hexc,pat,s){const K=this.rig.skirt,B=this.rig.bones,bi
   const m=new THREE.SkinnedMesh(g,new THREE.MeshStandardMaterial({map:patTex(pat,hexc),roughness:.9,side:THREE.DoubleSide}));m.castShadow=true;m.frustumCulled=false;return m};
 // 厚みのある服：体の表面のうち服がかかる部分を写し取り、でこぼこをならして少し外へふくらませた「布の層」を作る。
 // 体にぴったり貼り付かず、すそやそで口に段がつく。骨の重みは体と同じなので、動きにはそのままついてくる
-AIM.mkCloth=function(ge,c,s){const R=this.reg;if(!R)return[];const o={...AI_DEF,...c},A=ge.attributes.position,U=ge.attributes.uv,Nn=this.geo.attributes.normal,SI=ge.attributes.skinIndex,SW=ge.attributes.skinWeight,ix=ge.index.array,N=A.count,id=this.weld,M=this.weldN,W=R.width,H=R.height,Pp=this.pos.data;
-  const code=new Uint8Array(N),bone=new Uint8Array(N),tt=new Float32Array(N);
+AIM.mkCloth=function(ge,c,s,hide){const R=this.reg;if(!R)return[];const o={...AI_DEF,...c},A=ge.attributes.position,U=ge.attributes.uv,Nn=this.geo.attributes.normal,SI=ge.attributes.skinIndex,SW=ge.attributes.skinWeight,ix=ge.index.array,N=A.count,id=this.weld,M=this.weldN,W=R.width,H=R.height,Pp=this.pos.data;
+  const code=new Uint8Array(N),bone=new Uint8Array(N),tt=new Float32Array(N),old=new Uint8Array(N);
   for(let i=0;i<N;i++){const px=Math.min(W-1,Math.max(0,Math.floor(U.getX(i)*W))),py=Math.min(H-1,Math.max(0,Math.floor(U.getY(i)*H))),j=(py*W+px)*4,v=R.data[j],cl=v>>5,bo=v&31;bone[i]=bo;tt[i]=R.data[j+1]/255;
-    if(cl===2||cl===5||cl===6)continue;const k=garm(o,cl,bo,tt[i],R.data[j+2]/255,Pp[j]/255*.6-.3,Pp[j+1]/255*.6-.3);code[i]=k===3?0:k}
+    if(cl===3||cl===4)old[i]=1;if(cl===2||cl===5||cl===6)continue;const k=garm(o,cl,bo,tt[i],R.data[j+2]/255,Pp[j]/255*.6-.3,Pp[j+1]/255*.6-.3);code[i]=k===3?0:k}
   const out=[],JT=this.rig.joints,BN=this.rig.bones,SEG={shL:['shL','elL',.03],elL:['elL','wrL',.025],shR:['shR','elR',.03],elR:['elR','wrR',.025],thL:['thL','knL',.055],knL:['knL','anL',.04],thR:['thR','knR',.055],knR:['knR','anR',.04]};
   for(const[gk,kind,col,th,its]of[[1,o.aiTopP,o.aiTopC,.0075,6],[2,o.aiBtmP,o.aiBtmC,.008,6]]){if(gk===1&&o.aiTop==='orig')continue;if(gk===2&&(o.aiBtm==='orig'||o.aiBtm[0]==='s'))continue;
-    const loc=new Int32Array(M).fill(-1),src=[],idx=[];for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],d=ix[t+2];if(code[a]!==gk||code[b]!==gk||code[d]!==gk)continue;for(const v of[a,b,d]){const w=id[v];if(loc[w]<0){loc[w]=src.length;src.push(v)}idx.push(loc[w])}}
+    const loc=new Int32Array(M).fill(-1),src=[],idx=[];for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],d=ix[t+2];if(code[a]!==gk||code[b]!==gk||code[d]!==gk)continue;if(hide)hide.add(t);for(const v of[a,b,d]){const w=id[v];if(loc[w]<0){loc[w]=src.length;src.push(v)}idx.push(loc[w])}}
     const n=src.length;if(n<30)continue;const P0=new Float32Array(n*3),Nr=new Float32Array(n*3),nb=Array.from({length:n},()=>new Set());
     for(let k=0;k<n;k++){const v=src[k];P0[k*3]=A.getX(v);P0[k*3+1]=A.getY(v);P0[k*3+2]=A.getZ(v);Nr[k*3]=Nn.getX(v);Nr[k*3+1]=Nn.getY(v);Nr[k*3+2]=Nn.getZ(v)}
     for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],d=idx[t+2];nb[a].add(b).add(d);nb[b].add(a).add(d);nb[d].add(a).add(b)}
-    const Q=Float32Array.from(P0);
-    for(let it=0;it<its;it++){const S=Q.slice();for(let k=0;k<n;k++){const m=nb[k].size;if(!m)continue;let sx=0,sy=0,sz=0;for(const q of nb[k]){sx+=S[q*3];sy+=S[q*3+1];sz+=S[q*3+2]}
-      let x=S[k*3]+.5*(sx/m-S[k*3]),y=S[k*3+1]+.5*(sy/m-S[k*3+1]),z=S[k*3+2]+.5*(sz/m-S[k*3+2]);const d=(x-P0[k*3])*Nr[k*3]+(y-P0[k*3+1])*Nr[k*3+1]+(z-P0[k*3+2])*Nr[k*3+2];if(d<0){x-=Nr[k*3]*d;y-=Nr[k*3+1]*d;z-=Nr[k*3+2]*d}   // 体の内側へは入らない（ふくらむ向きだけ）
+    const Q=Float32Array.from(P0),fr=new Uint8Array(n);if(gk===2)for(let k=0;k<n;k++)fr[k]=old[src[k]];   // すそのギザギザをならすのはボトムスだけ（トップスは形をくずさない）
+    for(let it=0;it<its+(gk===2?26:0);it++){const S=Q.slice(),only=it>=its+4;for(let k=0;k<n;k++){if(only&&!fr[k])continue;const m=nb[k].size;if(!m)continue;let sx=0,sy=0,sz=0;for(const q of nb[k]){sx+=S[q*3];sy+=S[q*3+1];sz+=S[q*3+2]}
+      let x=S[k*3]+.5*(sx/m-S[k*3]),y=S[k*3+1]+.5*(sy/m-S[k*3+1]),z=S[k*3+2]+.5*(sz/m-S[k*3+2]);const d=(x-P0[k*3])*Nr[k*3]+(y-P0[k*3+1])*Nr[k*3+1]+(z-P0[k*3+2])*Nr[k*3+2];if(d<0&&!fr[k]){x-=Nr[k*3]*d;y-=Nr[k*3+1]*d;z-=Nr[k*3+2]*d}   // 体の内側へは入らない（ふくらむ向きだけ）。元の服のしわ・すそのギザギザの所は、自由にならして平らにする
       Q[k*3]=x;Q[k*3+1]=y;Q[k*3+2]=z}}
     const pos=new Float32Array(n*3),uv=new Float32Array(n*2),si=new Uint16Array(n*4),sw=new Float32Array(n*4);
     for(let k=0;k<n;k++){const v=src[k],x=Q[k*3]+Nr[k*3]*th,y=Q[k*3+1]+Nr[k*3+1]*th,z=Q[k*3+2]+Nr[k*3+2]*th;pos[k*3]=x*s;pos[k*3+1]=y*s;pos[k*3+2]=z*s;
@@ -246,14 +266,16 @@ AIM.apply=function(ch,c={}){
   if(c.aiShoe&&c.aiShoe!=='none'&&this.rig.feet)for(const S of['L','R']){const g=this.mkShoe(S,c.aiShoe,c.aiShoeC||AI_DEF.aiShoeC);R0.add(g);g.updateMatrixWorld(true);J['an'+S].attach(g);ch.aiX.push(g);
     if(c.aiShoe==='boots'){const h=this.mkShaft(S,c.aiShoeC||AI_DEF.aiShoeC);R0.add(h);h.updateMatrixWorld(true);J['kn'+S].attach(h);ch.aiX.push(h)}}
   ch.root.remove(R0);
-  for(const m of this.mkCloth(geU,c,s)){ch.root.add(m);m.bind(skel,sm.bindMatrix)}
+  // 布の層ですっかり隠れる体の面は描かない（元の服のすそのギザギザなどが、新しい服を突き抜けて見えないように）
+  {const hide=new Set(),cl=this.mkCloth(geU,c,s,hide);for(const m of cl){ch.root.add(m);m.bind(skel,sm.bindMatrix)}
+    if(hide.size){const ix=ge.index.array,out=[];for(let t=0;t<ix.length;t+=3)if(!hide.has(t))out.push(ix[t],ix[t+1],ix[t+2]);ge.setIndex(out)}}
   if(c.aiBtm&&c.aiBtm[0]==='s'&&this.rig.skirt){const sk=this.mkSkirt(c.aiBtm,c.aiBtmC||AI_DEF.aiBtmC,c.aiBtmP||'plain',s);ch.root.add(sk);sk.bind(skel,sm.bindMatrix);ch.aiSkirt=sk}
 
   for(const S of['L','R'])for(const n of['sh','el','wr','th','kn','an'])J[n+S].rotation.set(0,0,0);
   // 3. 歩き方・座り方の計算に使う寸法を、このモデルに合わせる
   const ankleY=W('anL').y,[thighL,shinL]=len.thL,hipY=ankleY+shinL+thighL-(W('thL').y-W('hips').y)+.004*s;   // 足の裏が地面より下にならないよう、わずかに上げる
   J.hips.position.y=hipY;
-  Object.assign(ch.p,{hipY,legL:thighL+shinL+ankleY,thighL,uaL:len.shL[0],rh:.075*s});
+  Object.assign(ch.p,{hipY,legL:thighL+shinL+ankleY,thighL,shinL,ankH:ankleY,rTh:.058*s,uaL:len.shL[0],rh:.075*s});
   // 腕が体をよける判定（体の太さの輪）も、このモデルの体型に合わせる
   if(this.rig.col)ch.col={sy:W('spine').y,hy:W('hips').y,rings:this.rig.col.map(q=>q.map(x=>x*s))};
   ch.hhS=1+(c.aiHead||0)*.12;ch.ai=sm;ch.root.updateMatrixWorld(true);return ch};

@@ -38,3 +38,12 @@ for i,l in zip(idx,nbn):
 al=zone.copy();al[ti[0][idx],ti[1][idx]]=True
 rgba=np.zeros(img.shape[:2]+(4,),np.uint8);rgba[...,:3]=np.clip(o2,0,255);rgba[...,3]=al*255
 Image.fromarray(rgba).save('/home/user/kuruma3d/mh/hi3d_fix.png',optimize=True);print('jaw rim texels',len(idx))
+
+# 脚の肌：三角形ごとに色味がばらついて、面が1枚だけ白っぽく浮いて見える所がある。立体の位置で近くの色とならして、色むらをなくす
+legs=cov&(cl==1)&np.isin(bo,[0,12,13,15,16])&(y<.56)
+pl=pos[legs];cl_=o2[legs];TL=cKDTree(pl);nbl=TL.query_ball_point(pl,.02);res=np.zeros_like(cl_)
+for i,l in enumerate(nbl):
+    l=np.array(l);w=np.exp(-((pl[l]-pl[i])**2).sum(1)/(2*.009**2));res[i]=(cl_[l]*w[:,None]).sum(0)/w.sum()
+li=np.where(legs);o2[li]=cl_*.25+res*.75;al[li]=True
+rgba=np.zeros(img.shape[:2]+(4,),np.uint8);rgba[...,:3]=np.clip(o2,0,255);rgba[...,3]=al*255
+Image.fromarray(rgba).save('/home/user/kuruma3d/mh/hi3d_fix.png',optimize=True);print('leg texels',legs.sum())

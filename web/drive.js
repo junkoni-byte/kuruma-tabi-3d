@@ -156,7 +156,10 @@ Q.push({id:'pet1',t:'ペットといっしょに500m歩く',p:()=>[Math.floor(S.
 /* ================= 車内ですごす（移動・料理・寝転がる・くつろぐ） ================= */
 function spots(){const V=G.VS,l=V.liv,L=(x,y,z)=>[x*l[0],y+l[2],z*l[1]+l[3]],floor=V.glb==='shvan'?.56:V.glb==='lct'?1.01:V.Y0-.16,H=G.ch?G.ch.p.H:1.6,canStand=V.ceil-floor>H+.06;
   const kz=L(0,0,.3)[2],bedY=L(0,1.15,0)[1],eye=Math.min(V.ceil-.18,floor+1.15);
-  return{sit:{p:V.inPos,yaw:0,pose:'sit',name:'ベッドに腰かけた'},tea:{p:[-.42*l[0],bedY-.03,L(0,0,-.5)[2]],yaw:0,pose:'sit',name:'ベッドのふちに座った',cam:[.12*l[0],Math.min(V.ceil-.15,bedY+.8),L(0,0,-.5)[2]+1.05],look:.52,pitch:-.12},
+  // ソファのある車（バン以外）：座面と背もたれの位置に合わせて、ソファに横向き（車の中央向き）で座る
+  const hasSofa=G.carParts&&G.carParts.type!=='van',sofa=hasSofa?{p:[-.68*l[0]+.115*H/1.6+.02,L(0,1.0,0)[1],L(0,0,.1)[2]],yaw:Math.PI/2,pose:'sit',name:'ソファに座った',cam:[.42*l[0],Math.min(V.ceil-.2,L(0,1.0,0)[1]+.75),L(0,0,.1)[2]+.55],look:1.05,pitch:-.12}:null;
+  const bedEdge={p:[-.42*l[0],bedY-.03,L(0,0,-.5)[2]],yaw:0,pose:'sit',name:'ベッドのふちに座った',cam:[.12*l[0],Math.min(V.ceil-.15,bedY+.8),L(0,0,-.5)[2]+1.05],look:.52,pitch:-.12};
+  return{sit:{p:V.inPos,yaw:0,pose:'sit',name:'ベッドに腰かけた'},sofa,tea:sofa?{...sofa,name:'ソファでひと息'}:bedEdge,
     lie:(()=>{const BL=1.84*l[1],BW=1.52*l[0],need=H+.1,cz=L(0,0,-1.33)[2];let th=0,cx=-.14*l[0];if(need>BL){th=Math.min(Math.acos(BL/need),Math.atan(BW*.85/BL));cx=0}   // ベッドに収まらないときは斜めに寝る
       return{p:[cx-Math.sin(th)*H/2,bedY,cz+.05-Math.cos(th)*H/2],yaw:th,diag:th,pose:'lie',name:th?'ベッドに斜めに寝転がった':'ベッドに寝転がった',...(th?{cam:[.38*l[0],Math.min(V.ceil-.2,bedY+.7),L(0,0,-1.95)[2]],look:Math.PI-.5,pitch:-.3}:{cam:[.45*l[0],Math.min(V.ceil-.15,bedY+.75),L(0,0,-.5)[2]],look:.35,pitch:-.35})}})(),
     cook:canStand?{p:[.14*l[0],floor,kz],yaw:Math.PI/2,pose:'stand',work:1,name:'キッチンに立った',cam:[-.3*l[0],eye,kz-1.25],look:Math.PI+.5,pitch:.16}
@@ -219,13 +222,21 @@ function radioMenu(){const quiet=volKeep!=null;PL.menu({title:'📻 車内ラジ
   const a=document.getElementById('rdkA');if(a)a.addEventListener('click',()=>{radioOn=true;line('📻 ラジオをつけました（radiko は別のタブで再生されます）',10)})}
 function insideMenu(){if(acting>0)return;const cur=curK,is=k=>curK===k,P=petState();PL.menu({title:'車内ですごす',ds:'車の中を移動して、料理したり、休んだりできます。',items:[
   {t:'ラジオをつける（radiko）',sub:'公式サイトを別のタブで開いて聴く',fn:radioMenu},
+  ...(cur?[{t:'立ち上がって歩く',sub:'スティック／WASD で車内を歩く',fn:()=>{PL.closeMenu();const r=G.ch.root.position;G.inFreeStart([r.x,r.z,G.ch.root.rotation.y]);G.hooks.inFree()}}]:[]),
   {t:'キッチンへ行く',sub:'料理をする・お茶をいれる',fn:()=>{go('cook');cookMenu()}},
+  ...(spots().sofa?[{t:'ソファに座る',sub:'テーブルの前でくつろぐ',off:is('sofa'),fn:()=>{go('sofa');PL.closeMenu()}}]:[]),
   {t:'ベッドに寝転がる',sub:'横になって休む',off:is('lie'),fn:()=>{go('lie');PL.closeMenu()}},
   {t:'ベッドに腰かける',sub:'クッションのそばに座る',off:!cur||is('sit'),fn:()=>{go('sit');PL.closeMenu()}},
   {t:'ひと休みする（1手）',sub:is('lie')?'寝転がって昼寝　元気+28':'座ってのんびり　元気+14',fn:()=>{const lie=is('lie');if(!PL.useSlot(lie?'車内で昼寝':'車内でひと休み',null,{rest:true}))return;act(lie?'すやすや…<br><small>ひと眠りしています</small>':'のんびり…<br><small>窓の外をながめています</small>',1,()=>{S.energy=Math.min(100,S.energy+(lie?28:14));if(pet){P.bond=Math.min(100,P.bond+3);P.comfort=100}toast(lie?'😴 すっきり目がさめた':'☕ ゆっくりくつろいだ')})}},
   {t:'車中泊する（朝まで眠る）',sub:'夜や、つかれたときに',fn:()=>{PL.closeMenu();PL.sleepCar()}},
   {t:'外に出る',fn:()=>{PL.closeMenu();G.exitInside()}}]})}
 IA.unshift({x:0,z:0,r:1e9,m:'inside',t:'車内ですごす（移動・料理・休む）',fn:insideMenu});
+// 車内を歩いているとき：家具に近づくと、その家具を使うボタンが出る
+{const free=()=>!!(G.inSpot&&G.inSpot.free)&&acting<=0,at=k=>()=>{const L=G.inLayout(),a=L.at[k];if(!a)return[1e9,1e9];const v=new THREE.Vector3(a[0],L.floor,a[1]);G.carParts.body.localToWorld(v);return[v.x,v.z]};
+  const bedMenu=()=>PL.menu({title:'ベッド',ds:'ベッドでできること',items:[{t:'腰かける',fn:()=>{go('sit');PL.closeMenu()}},{t:'寝転がる',sub:'横になって休む',fn:()=>{go('lie');PL.closeMenu()}},{t:'車中泊する（朝まで眠る）',sub:'夜や、つかれたときに',fn:()=>{PL.closeMenu();PL.sleepCar()}},{t:'やめる',fn:()=>PL.closeMenu()}]});
+  IA.unshift({pos:at('bed'),r:.62,m:'inside',t:'ベッドを使う（座る・寝る）',fn:bedMenu,c:free},{pos:at('kitchen'),r:.6,m:'inside',t:'キッチンを使う（料理・お茶）',fn:()=>{go('cook');cookMenu()},c:free},
+    {pos:at('sofa'),r:.6,m:'inside',t:'ソファに座る',fn:()=>go('sofa'),c:free},{pos:at('cab'),r:.5,m:'inside',t:'運転席へ移る',fn:()=>{G.enterCar()},c:free},{pos:at('door'),r:.55,m:'inside',t:'外に出る',fn:()=>G.exitInside(),c:free});
+  G.hooks.inBusy=()=>acting>0;G.hooks.inFree=()=>{curK=null;lieSp=null}}
 Q.push({id:'cook3',t:'車内のキッチンで3回料理する',p:()=>[S.cooked||0,3],r:[100,800]});
 const old=G.hooks.update;let lastType='',qT=0;
 G.hooks.update=(dt,rdt,nw)=>{old&&old(dt,rdt,nw);if(!['walk','drive','inside'].includes(G.mode)){xPet.style.display='none';if(pet)pet.m.g.visible=false;return}
