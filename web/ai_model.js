@@ -15,7 +15,9 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
   // 腕と体（または脚）が触れ合って皮膚がつながっている所は切り離し、腕側・体側それぞれの切り口をふたでふさぐ
   // （腕を動かしても、皮膚が膜のように引き伸ばされたり、体にくっついたままにならないように）
   // 表裏が逆向きになっている三角形を直す（そのままだと、そこだけ光の当たり方が逆になって白く浮いて見える）
-  if(rig.flip&&geo.index){const ix=geo.index.array;for(const t of rig.flip){const a=ix[t*3+1];ix[t*3+1]=ix[t*3+2];ix[t*3+2]=a}geo.index.needsUpdate=true}
+  // 同じ所に2枚重なっている面（頬など）は1枚を取りのぞく。重なったままだと、画面で交互にちらついてギザギザに見える
+  if(rig.zrm&&rig.zrm.length&&geo.index){const ix=geo.index.array;for(const t of rig.zrm){ix[t*3+1]=ix[t*3+2]=ix[t*3]}geo.index.needsUpdate=true}   // 面の番号は変えずに、大きさ0の面にする
+  if(rig.flip&&geo.index&&!window.__noRF){const ix=geo.index.array;for(const t of rig.flip){const a=ix[t*3+1];ix[t*3+1]=ix[t*3+2];ix[t*3+2]=a}geo.index.needsUpdate=true}
   if(rig.cutT){const q=atob(rig.cutT),a8=new Uint8Array(q.length);for(let i=0;i<q.length;i++)a8[i]=q.charCodeAt(i);const cut=new Set(new Uint32Array(a8.buffer));
     const C=rig.capC||[],T=rig.capT||[],m=C.length+T.length*2,A=geo.attributes,nn=n+m;
     const grow=(at,k,Ty)=>{const o=new Ty(nn*k);o.set(at.array.length===n*k?at.array:at.array.subarray(0,n*k));return o};
@@ -46,17 +48,27 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
       const a=(x-Mx)*Rx+(y-My)*Ry,b=(x-Mx)*Ux+(y-My)*Uy;for(const sg of[1,-1]){const da=(a-sg*ea)/HW,db=b/HH;if(da*da+db*db<1)eye.push([j,da,db,sg>0?0:1]);else if(cl===1&&Math.abs(da)<.8&&b>HH+.0015&&b<HH+.0055)ring[sg>0?0:1].push(j)}}
     this.eyeTex=eye;this.eyeRing=ring}
   // あごのふち〜耳の下：顔の面のふちが、のこぎりの歯のようにとがった形になっている所を見つけて、頂点をならす（髪の束は動かさない）
-  if(this.reg){const A=geo.attributes.position,U=geo.attributes.uv,ix=geo.index.array,N=A.count,key=new Map(),id=new Uint32Array(N),P=[],Rg=this.reg,RW=Rg.width,RH=Rg.height;
+  if(this.reg&&!window.__noSm){const A=geo.attributes.position,U=geo.attributes.uv,ix=geo.index.array,N=A.count,key=new Map(),id=new Uint32Array(N),P=[],Rg=this.reg,RW=Rg.width,RH=Rg.height;
     for(let i=0;i<N;i++){const k=Math.round(A.getX(i)*2e5)+','+Math.round(A.getY(i)*2e5)+','+Math.round(A.getZ(i)*2e5);let q=key.get(k);if(q===undefined){q=P.length/3;key.set(k,q);P.push(A.getX(i),A.getY(i),A.getZ(i))}id[i]=q}
     const M=P.length/3,skin=new Uint8Array(M),hair=new Uint8Array(M),nb=Array.from({length:M},()=>new Set()),ns=new Float32Array(M*3),mn=new Float32Array(M).fill(1),fn=[];
     for(let i=0;i<N;i++){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH)));const v_=Rg.data[(py*RW+px)*4],c_=v_>>5,b_=v_&31;if(c_===2)hair[id[i]]=1;else if(c_===1&&(b_===12||b_===13||b_===15||b_===16))skin[id[i]]=1;else if(b_>=4&&b_<=11)hair[id[i]]=1}   // 腕・手（指）は動かさない
     const va=new THREE.Vector3(),vb=new THREE.Vector3(),vc=new THREE.Vector3();
     for(let t=0;t<ix.length;t+=3){const a=id[ix[t]],b=id[ix[t+1]],c=id[ix[t+2]];nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b);va.fromArray(P,a*3);vb.fromArray(P,b*3).sub(va);vc.fromArray(P,c*3).sub(va);vb.cross(vc).normalize();fn.push(vb.x,vb.y,vb.z);for(const q of[a,b,c]){ns[q*3]+=vb.x;ns[q*3+1]+=vb.y;ns[q*3+2]+=vb.z}}
     for(let t=0;t<ix.length;t+=3)for(let k=0;k<3;k++){const q=id[ix[t+k]],l=Math.hypot(ns[q*3],ns[q*3+1],ns[q*3+2])||1,d=(fn[t]*ns[q*3]+fn[t+1]*ns[q*3+1]+fn[t+2]*ns[q*3+2])/l;if(d<mn[q])mn[q]=d}
-    const F=rig.face,side=q=>{const x=P[q*3],y=P[q*3+1],a=Math.abs((x-F.M[0])*F.R[0]+(y-F.M[1])*F.R[1]),b=(x-F.M[0])*F.U[0]+(y-F.M[1])*F.U[1];return y>.78&&y<.93&&P[q*3+2]>-.04&&!hair[q]&&!(a<.022&&b>-.058)&&!(b>-.014&&a<.046)};   // 目・鼻・口のある顔の正面は動かさない
-    const inz=new Uint8Array(M);for(let q=0;q<M;q++)if(side(q)&&mn[q]<.25)inz[q]=1;
-    for(let r=0;r<2;r++){const add=[];for(let q=0;q<M;q++)if(inz[q])for(const k of nb[q])if(!inz[k]&&side(k))add.push(k);for(const k of add)inz[k]=1}
-    const Q=Float64Array.from(P);for(let it=0;it<12;it++){const S=Q.slice();for(let q=0;q<M;q++){if(!inz[q])continue;let sx=0,sy=0,sz=0,n=0;for(const k of nb[q]){if(hair[k])continue;sx+=S[k*3];sy+=S[k*3+1];sz+=S[k*3+2];n++}if(!n)continue;Q[q*3]+=.5*(sx/n-S[q*3]);Q[q*3+1]+=.5*(sy/n-S[q*3+1]);Q[q*3+2]+=.5*(sz/n-S[q*3+2])}}
+    const F=rig.face,side=q=>{const x=P[q*3],y=P[q*3+1],a=Math.abs((x-F.M[0])*F.R[0]+(y-F.M[1])*F.R[1]),b=(x-F.M[0])*F.U[0]+(y-F.M[1])*F.U[1];const E=rig.eyes,ea=Math.hypot(E[0][0]-E[1][0],E[0][1]-E[1][1])/2,eye=((a-ea)/.02)**2+(b/.013)**2<1,nose=a<.011&&b<-.004&&b>-.032,mouth=a<.02&&b<-.026&&b>-.046;
+      return y>.78&&y<.95&&P[q*3+2]>-.04&&!hair[q]&&!eye&&!nose&&!mouth};   // 目・鼻・口だけは形を動かさない（頬やあごは、折れ目をならす）
+    const inz=new Uint8Array(M);for(let q=0;q<M;q++)if(side(q)&&mn[q]<.55)inz[q]=1;   // まわりと向きが大きくちがう（折れ曲がった）面の点
+    for(let r=0;r<3;r++){const add=[];for(let q=0;q<M;q++)if(inz[q])for(const k of nb[q])if(!inz[k]&&side(k))add.push(k);for(const k of add)inz[k]=1}
+    const Q=Float64Array.from(P);for(let it=0;it<24;it++){const S=Q.slice(),lam=it%2?-.53:.5;   /* ふくらみを保つならし方（縮めて、ふくらますを交互に） */for(let q=0;q<M;q++){if(!inz[q])continue;let sx=0,sy=0,sz=0,n=0;for(const k of nb[q]){if(hair[k])continue;sx+=S[k*3];sy+=S[k*3+1];sz+=S[k*3+2];n++}if(!n)continue;Q[q*3]+=lam*(sx/n-S[q*3]);Q[q*3+1]+=lam*(sy/n-S[q*3+1]);Q[q*3+2]+=lam*(sz/n-S[q*3+2])}}
+    // 顔の面のふち（あごの後ろ〜耳の下で、面が首の上で途切れている所）は、ふちの線がのこぎり状にギザギザしている。
+    // ふちの点を、ふちに沿ったとなりの点の平均へくり返し寄せて、なめらかな曲線にし、少しだけ内側（首の側）へ沈めて段差を見せない
+    {const ec=new Map(),ek=(a,b)=>a<b?a*1048576+b:b*1048576+a;for(let t=0;t<ix.length;t+=3){const v=[id[ix[t]],id[ix[t+1]],id[ix[t+2]]];if(v[0]===v[1]||v[1]===v[2]||v[0]===v[2])continue;for(let k=0;k<3;k++){const e=ek(v[k],v[(k+1)%3]);ec.set(e,(ec.get(e)||0)+1)}}
+      const bn=new Map();for(const[e,c]of ec){if(c!==1)continue;const a=Math.floor(e/1048576),b=e%1048576;if(P[a*3+1]<.76||P[b*3+1]<.76)continue;(bn.get(a)||bn.set(a,[]).get(a)).push(b);(bn.get(b)||bn.set(b,[]).get(b)).push(a)}
+      const bv=[...bn.keys()].filter(q=>bn.get(q).length===2&&!hair[q]);
+      for(let it=0;it<30;it++){const S=Q.slice();for(const q of bv){const[a,b]=bn.get(q);for(let k=0;k<3;k++)Q[q*3+k]=.5*S[q*3+k]+.25*(S[a*3+k]+S[b*3+k])}}
+      const hc=[0,.86,0];for(const q of bv){const dx=hc[0]-Q[q*3],dz=hc[2]-Q[q*3+2],l=Math.hypot(dx,dz)||1;Q[q*3]+=dx/l*.002;Q[q*3+2]+=dz/l*.002;inz[q]=1}
+      // ふちのすぐ内側の点も、ふちに合わせて軽くならす
+      const ring=new Set();for(const q of bv)for(const k of nb[q])if(!hair[k]&&!bn.has(k))ring.add(k);for(let it=0;it<6;it++){const S=Q.slice();for(const q of ring){let x=0,y=0,z=0,n=0;for(const k of nb[q]){x+=S[k*3];y+=S[k*3+1];z+=S[k*3+2];n++}Q[q*3]=.5*S[q*3]+.5*x/n;Q[q*3+1]=.5*S[q*3+1]+.5*y/n;Q[q*3+2]=.5*S[q*3+2]+.5*z/n}}for(const q of ring)inz[q]=1}
     for(let i=0;i<N;i++){const q=id[i];if(inz[q])A.setXYZ(i,Q[q*3],Q[q*3+1],Q[q*3+2])}}
   // 法線を作り直す：テクスチャの継ぎ目で頂点が分かれている所も、同じ位置なら同じ法線にする（継ぎ目が線になって見えないように）
   {const A=geo.attributes.position,ix=geo.index.array,N=A.count,key=new Map(),id=new Uint32Array(N);let m=0;
@@ -68,7 +80,7 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
     // 面の向き（頂点の並び順）が、まわりの面と逆になっている三角形は並び順を直す。そのうえで法線を作り直す（向きが逆の面だけ白く浮いて見えるのを防ぐ）
     for(let pass=0;pass<3;pass++){acc=new Float64Array(mn_*3);mag.fill(0);const fnv=new Float32Array(ix.length);
       for(let t=0;t<ix.length;t+=3){a.fromBufferAttribute(A,ix[t]);b.fromBufferAttribute(A,ix[t+1]);c.fromBufferAttribute(A,ix[t+2]);b.sub(a);c.sub(a);b.cross(c);fnv[t]=b.x;fnv[t+1]=b.y;fnv[t+2]=b.z;const bl=b.length();for(let k=0;k<3;k++){const j=idn[ix[t+k]]*3;acc[j]+=b.x;acc[j+1]+=b.y;acc[j+2]+=b.z;mag[j/3]+=bl}}
-      if(pass===2)break;let nf=0;
+      if(pass===2||window.__noFl)break;let nf=0;
       // 直すのは髪と頭まわりだけ（服のすそなど、もともと折り返しのある所は触らない）
       if(!this._hv&&this.reg){const U=geo.attributes.uv,Rg=this.reg,RW=Rg.width,RH=Rg.height,hv=this._hv=new Uint8Array(N);for(let i=0;i<N;i++){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH)));if((Rg.data[(py*RW+px)*4]>>5)===2||A.getY(i)>.8)hv[i]=1}}
       const hv=this._hv;
@@ -91,7 +103,7 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
 const MEAN={skin:[209,169,154],hair:[50,26,17],top:[17,9,9],shorts:[23,33,45],lip:[187,128,118]};
 // 画面に見えるおよその色（色見本のいちばん左）。選んだ色がこの見え方の色になるよう、明るさをそろえる
 const DISP={hair:[184,98,42],skin:[240,214,200],lip:[224,150,140]};
-export const AI_DEF={aiTop:'orig',aiTopC:'#1d1d22',aiTopP:'plain',aiBtm:'orig',aiBtmC:'#24365e',aiBtmP:'plain',aiShoe:'none',aiShoeC:'#f3efe6',aiHairC:'#b8622a',aiSkin:'#f0d6c8',aiIris:'#5a7bd0',aiLip:'#e0968c',aiEye:0,aiFaceW:0,aiChin:0,aiHead:0,aiExp:'orig'};
+export const AI_DEF={aiTop:'orig',aiTopC:'#1d1d22',aiTopP:'plain',aiBtm:'orig',aiBtmC:'#24365e',aiBtmP:'plain',aiShoe:'none',aiShoeC:'#f3efe6',aiHairC:'#b8622a',aiSkin:'#f0d6c8',aiIris:'#5a7bd0',aiLip:'#e0968c',aiEye:0,aiFaceW:0,aiChin:0,aiHead:0,aiExp:'orig',aiOutfit:'own'};
 const hex=h=>{const n=parseInt((h||'#000').slice(1),16);return[n>>16&255,n>>8&255,n&255]};
 const hue=([r,g,b])=>{const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;if(!d)return[0,0,M/255];let h=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;return[(h/6+1)%1,d/M,M/255]};
 const hsv2=(h,s,v)=>{const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);const[r,g,b]=[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i%6];return[r*255,g*255,b*255]};
@@ -103,7 +115,7 @@ function garm(o,cl,bo,t,y,x,z){const front=z>.015&&Math.abs(x+.012)<.05,K2=o.aiB
   const isBtm=()=>{if(K2==='orig')return false;if(cl===4)return true;if(bo===0)return y<.6;if(skirt)return(bo===12||bo===15)&&t<.3;if(bo===12||bo===15)return true;if(bo===13||bo===16)return t<(K2==='long'?.93:.12);return false};
   const isShoe=()=>{const k=o.aiShoe;if(k==='none')return false;if(bo===14||bo===17)return true;if(bo===13||bo===16)return t>(k==='boots'?.45:.93);return false};
   return isShoe()?3:cl===4&&isBtm()?2:isTop()?1:isBtm()?2:0}
-AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Object.keys(AI_DEF).filter(k=>!/^ai(Eye|FaceW|Chin|Head|Exp)$/.test(k)),v=keys.map(k=>c[k]??AI_DEF[k]),key=v.join('|');
+AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Object.keys(AI_DEF).filter(k=>!/^ai(Eye|FaceW|Chin|Head|Exp|Outfit)$/.test(k)),v=keys.map(k=>c[k]??AI_DEF[k]),key=v.join('|')+(c.aiBare?'|bare':'');
   this._mc=this._mc||new Map();if(this._mc.has(key))return this._mc.get(key);
   const o=Object.fromEntries(keys.map((k,i)=>[k,v[i]])),same=k=>o[k]===AI_DEF[k];
   const mkTx=cv=>{const tx=new THREE.CanvasTexture(cv),m0=this.mat.map;tx.flipY=m0.flipY;tx.colorSpace=m0.colorSpace;tx.wrapS=m0.wrapS;tx.wrapT=m0.wrapT;tx.anisotropy=4;return tx};
@@ -113,7 +125,7 @@ AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Objec
       for(const[j,da,db,e]of this.eyeTex){const L=lid[e],line=-.42+.5*da*da,dl=Math.abs(db-line),sh=.93+.07*Math.min(1,(db+1)/1.2);let r=L[0]*sh,g=L[1]*sh,b=L[2]*sh;if(dl<.2&&Math.abs(da)<.93){const k=dl<.11?1:1-(dl-.11)/.09;r+=(88-r)*k;g+=(56-g)*k;b+=(44-b)*k}D[j]=r;D[j+1]=g;D[j+2]=b}
       g2.putImageData(im,0,0);m.userData.closed=mkTx(c2)}
     return m};
-  if(keys.every(same)){if(!this.mat0)this.mat0=this.baseCv?mkMat(this.baseCv):this.mat;return this.mat0}
+  if(keys.every(same)&&!c.aiBare){if(!this.mat0)this.mat0=this.baseCv?mkMat(this.baseCv):this.mat;return this.mat0}
   const B=this.base.data,R=this.reg.data,P=this.pos.data,N=this.base.width*this.base.height,out=new ImageData(this.base.width,this.base.height),O=out.data,JT=this.rig.joints;
   const tc=hex(o.aiTopC),bc=hex(o.aiBtmC),sc=hex(o.aiShoeC),hc=hex(o.aiHairC),sk=hex(o.aiSkin),lc=hex(o.aiLip),ih=hue(hex(o.aiIris))[0];
   const LUM=a=>.3*a[0]+.59*a[1]+.11*a[2],Lr={1:LUM(MEAN.skin),2:LUM(MEAN.hair),3:LUM(MEAN.top),4:LUM(MEAN.shorts),5:60,6:LUM(MEAN.lip),0:LUM(MEAN.skin)};
@@ -128,6 +140,7 @@ AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Objec
     // 1. もとの部分の色を変える
     if(cl===1||cl===0){if(!same('aiSkin')){r*=sk[0]/DISP.skin[0];g*=sk[1]/DISP.skin[1];b*=sk[2]/DISP.skin[2]}}
     else if(cl===2){if(!same('aiHairC')){const k=Math.min(1.6,L/Lr[2])*Lr[2]/LUM(DISP.hair)*1.8;r=hc[0]*k;g=hc[1]*k;b=hc[2]*k}}
+    else if(c.aiBare&&(cl===3||cl===4||(cl===2&&bo!==2&&bo!==3&&y<.8&&L<45))){const k=Math.max(.75,Math.min(1.05,.88+.25*(L/Lr[cl]-1)));r=sk[0]*k*.97;g=sk[1]*k*.94;b=sk[2]*k*.94}
     else if(cl===3){if(o.aiTop==='orig'&&!same('aiTopC')){const k=Math.min(2.2,.35+L/Lr[3]*.65);r=tc[0]*k;g=tc[1]*k;b=tc[2]*k}}
     else if(cl===4){if(o.aiBtm==='orig'&&!same('aiBtmC')){const k=Math.min(2,L/Lr[4]);r=bc[0]*k;g=bc[1]*k;b=bc[2]*k}}
     else if(cl===5){if(!same('aiIris')){const[h0,s0,v0]=hue([r,g,b]);if(s0>.15)[r,g,b]=hsv2(ih,s0,v0)}}
@@ -185,6 +198,61 @@ AIM.mkShoe=function(S,kind,hexc){const b=this.rig.feet[S],cx=(b[0]+b[1])/2,hw=(b
   g.add(new THREE.Mesh(loft(sole,boots?dark:white),mat),new THREE.Mesh(loft(up,col),mat));
   if(!boots)for(let k=0;k<4;k++){const t=.5+k*.075,z=z0+Lz*t,w=hw*lerpT(Wt,t)*.55,h=lerpT(Ht,t)+.0095,l=new THREE.Mesh(new THREE.BoxGeometry(w*2,.003,.006),new THREE.MeshStandardMaterial({color:'#f4f1ea',roughness:.9}));l.position.set(cx,h,z);l.rotation.x=.32;g.add(l)}
   g.traverse(o=>{if(o.isMesh){o.castShadow=true}});return g};
+// ---- 本物らしいくつ：足の形をモデルから測り、靴底（つま先の反り・かかとのブロック）・甲・はき口・ベロ・ひも・ステッチを作る。
+// ブーツは足首からすねまで1枚でつながった筒にして、足首と膝の骨の両方に重みをつける（歩いても足首にすき間ができない）
+AIM.footProfile=function(S){if(!this._fp)this._fp={};if(this._fp[S])return this._fp[S];const A=this.geo.attributes.position,b=this.rig.feet[S],x0=b[0]-.004,x1=b[1]+.004,z0=b[2],z1=b[3],N=24,pr=[];
+  for(let i=0;i<=N;i++){const zc=z0+(z1-z0)*i/N;let lo=1,hi=-1,yt=0,xl=1,xh=-1;for(let k=0;k<A.count;k++){const y=A.getY(k),x=A.getX(k),z=A.getZ(k);if(y>.13||x<x0||x>x1||Math.abs(z-zc)>(z1-z0)/N*.7)continue;if(x<xl)xl=x;if(x>xh)xh=x;if(y>yt)yt=y}
+    if(xh<xl){xl=(x0+x1)/2-.01;xh=xl+.02;yt=.02}pr.push({z:zc,xl,xh,yt})}
+  for(let it=0;it<3;it++)for(let i=1;i<N;i++){for(const k of['xl','xh','yt'])pr[i][k]=(pr[i-1][k]+2*pr[i][k]+pr[i+1][k])/4}
+  return this._fp[S]={pr,z0,z1}};
+AIM.mkFoot=function(S,kind,hexc,s,skel,bm){const B=this.rig.bones,ai=B.indexOf('an'+S),ki=B.indexOf('kn'+S),J=this.rig.joints,fp=this.footProfile(S),pr=fp.pr,N=pr.length-1,boots=kind==='boots';
+  const col=CV(hexc),dark=new THREE.Color(boots?'#2a221c':'#e9e6df'),sole2=new THREE.Color(boots?'#1c1713':'#c9c4bb'),stitch=new THREE.Color(boots?col.clone().multiplyScalar(1.6):new THREE.Color('#ffffff')),toecap=boots?col.clone().multiplyScalar(.8):new THREE.Color('#f4f2ee');
+  const pos=[],colr=[],si=[],sw=[],idx=[],an=J['an'+S],kn=J['kn'+S],ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+  const pv=(x,y,z,c,wk)=>{pos.push(x*s,y*s,z*s);colr.push(c.r,c.g,c.b);const w=wk==null?Math.min(.98,ss(an[1]+.01,an[1]+.09,y)):wk;si.push(ai,ki,0,0);sw.push(1-w,w,0,0);return pos.length/3-1};
+  const grid=(o,rows,cols,closeU)=>{for(let i=0;i<rows-1;i++)for(let k=0;k<cols-1+(closeU?1:0);k++){const k1=(k+1)%cols,a=o+i*cols+k,b=o+i*cols+k1,c=o+(i+1)*cols+k,d=o+(i+1)*cols+k1;idx.push(a,c,b,b,c,d)}};
+  const M=26,soleT=boots?.016:.014,toeUp=.01,heelH=boots?.018:0;
+  // 1. 靴底（上下2段＋側面）。つま先は少し反り上がる
+  const off=v=>v;const base=pos.length/3;
+  for(let i=0;i<=N;i++){const p=pr[i],t=i/N,cx=(p.xl+p.xh)/2,hw=(p.xh-p.xl)/2+.006,lift=toeUp*ss(.82,1,t)**1.5,hb=t<.28?heelH:heelH*ss(.4,.28,t);
+    for(let k=0;k<M;k++){const th=k/M*Math.PI*2,ex=Math.sign(Math.cos(th))*Math.abs(Math.cos(th))**.35,ez=Math.sin(th)*.004;
+      const top=soleT+lift,bot=lift*.6-hb*0;const yy=k<M/2?bot:top;pv(cx+hw*ex,k<M/2?Math.max(0,lift*.8):top,p.z+ez,k<M/2?sole2:dark,0)}}
+  grid(base,N+1,M,true);
+  // 2. 甲（アッパー）：足の形に沿って、少しゆとりを持たせる。かかとは高め、つま先は丸く低く
+  const U=30,ub=pos.length/3,open0=boots?-1:.18,open1=boots?-1:.42;
+  for(let i=0;i<=N;i++){const p=pr[i],t=i/N,cx=(p.xl+p.xh)/2,hw=(p.xh-p.xl)/2+.007,h=Math.max(p.yt+.008,soleT+.02),lift=toeUp*ss(.82,1,t)**1.5,rnd=1-.55*ss(.85,1,t)**2;
+    for(let k=0;k<=U;k++){const th=Math.PI*k/U,cx2=Math.cos(th),sy=Math.sin(th);let y=soleT+lift+(h-soleT)*Math.pow(sy,.7)*rnd;const x=cx+hw*Math.sign(cx2)*Math.abs(cx2)**.8*(.95+.05*sy);
+      let c=col;if(!boots&&t>.8)c=toecap;if(sy<.1)c=dark;if(!boots&&t<.16&&sy>.35)c=col.clone().multiplyScalar(.85);
+      pv(x,y,p.z,c,null)}}
+  grid(ub,N+1,U+1,false);
+  // かかとの後ろとつま先の前をふさぐ
+  for(const[i,dir]of[[0,-1],[N,1]]){const c0=pv((pr[i].xl+pr[i].xh)/2,soleT+(i?toeUp*.7:0)+.004,pr[i].z+dir*.004,dark);for(let k=0;k<U;k++){const a=ub+i*(U+1)+k;dir<0?idx.push(c0,a+1,a):idx.push(c0,a,a+1)}}
+  // 3. はき口（スニーカー）・筒（ブーツ）：足首を包む輪を、膝の方向へ積み上げる
+  const R=24,collar=[];const ax=[kn[0]-an[0],kn[1]-an[1],kn[2]-an[2]],al=Math.hypot(...ax);ax[0]/=al;ax[1]/=al;ax[2]/=al;
+  const top=boots?.24:an[1]+.035,rows=boots?9:2,A=this.geo.attributes.position;
+  const legR=(y)=>{const k0=an[0]+ax[0]*(y-an[1])/ax[1],kz=an[2]+ax[2]*(y-an[1])/ax[1],xs=[],zs=[];for(let k=0;k<A.count;k++){const yy=A.getY(k);if(Math.abs(yy-y)>.006)continue;const x=A.getX(k),z=A.getZ(k);if(Math.sign(x)!==Math.sign(an[0])||Math.hypot(x-k0,z-kz)>.045)continue;xs.push(x);zs.push(z)}
+    if(xs.length<6)return{cx:k0,cz:kz,rx:.026,rz:.03};xs.sort((a,b)=>a-b);zs.sort((a,b)=>a-b);const q=(a,f)=>a[Math.min(a.length-1,Math.max(0,Math.round(f*(a.length-1))))],xl=q(xs,.03),xh=q(xs,.97),zl=q(zs,.03),zh=q(zs,.97);return{cx:(xl+xh)/2,cz:(zl+zh)/2,rx:(xh-xl)/2,rz:(zh-zl)/2}};
+  const cb=pos.length/3,y0=an[1]-.012;
+  const LR=[];for(let r=0;r<=rows;r++){const y=y0+(top-y0)*r/rows;LR.push(legR(Math.min(y,.26)))}
+  for(let it=0;it<3;it++)for(let r=1;r<rows;r++)for(const k of['cx','cz','rx','rz'])LR[r][k]=(LR[r-1][k]+2*LR[r][k]+LR[r+1][k])/4;   // 筒の太さをなめらかに（でこぼこしないように）
+  for(let r=0;r<=rows;r++){const y=y0+(top-y0)*r/rows,L=LR[r],g=boots?.006+.005*r/rows:.006;
+    for(let k=0;k<R;k++){const th=k/R*Math.PI*2;let c=col;if(!boots&&r===rows)c=dark;if(boots&&r===rows)c=col.clone().multiplyScalar(.75);
+      pv(L.cx+(L.rx+g)*Math.sin(th),y,L.cz+(L.rz+g)*Math.cos(th),c,null)}}
+  grid(cb,rows+1,R,true);
+  // はき口のふち（内側へ折り返す厚み）
+  {const r0=cb+rows*R,ib=pos.length/3;for(let k=0;k<R;k++){const p=r0+k;pv(pos[p*3]/s*.985+(1-.985)*legR(top).cx,pos[p*3+1]/s-.006,pos[p*3+2]/s*.985+(1-.985)*legR(top).cz,dark)}for(let k=0;k<R;k++){const k1=(k+1)%R;idx.push(r0+k,ib+k,r0+k1,r0+k1,ib+k,ib+k1)}}
+  // 4. ひも・ベロ（スニーカー）、ステッチ（どちらも）
+  const extra=[];
+  if(!boots){for(let j=0;j<5;j++){const t=.46+j*.07,i=Math.round(t*N),p=pr[i],cx=(p.xl+p.xh)/2,y=Math.max(p.yt+.008,soleT+.02)+.0035,w=(p.xh-p.xl)*.32;extra.push({x:cx,y,z:p.z,w,h:.0035,d:.006,rx:-.35,c:'#f7f5f0'})}
+    const p=pr[Math.round(.4*N)];extra.push({x:(p.xl+p.xh)/2,y:Math.max(p.yt,soleT)+.014,z:p.z-.002,w:(p.xh-p.xl)*.42,h:.005,d:.03,rx:-.55,c:hexc})}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colr,3));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:boots?.42:.62,metalness:0,side:THREE.DoubleSide,normalMap:leatherN(boots),normalScale:new THREE.Vector2(boots?.35:.55,boots?.35:.55)});
+  const m=new THREE.SkinnedMesh(g,mat);m.castShadow=true;m.frustumCulled=false;m.bind(skel,bm);
+  const parts=[m];for(const e of extra){const bx=new THREE.Mesh(new THREE.BoxGeometry(e.w,e.h,e.d),new THREE.MeshStandardMaterial({color:e.c,roughness:.7}));bx.position.set(e.x,e.y,e.z);bx.rotation.x=e.rx;bx.castShadow=true;bx.userData.bone='an'+S;parts.push(bx)}
+  return parts};
+// 革や布の細かな凹凸（小さな画像を作って、光の当たり方に表情をつける）
+let _lnT={};function leatherN(boots){const k=boots?'b':'s';if(_lnT[k])return _lnT[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),im=g.createImageData(128,128);
+  for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4,n=boots?Math.sin(x*.9+Math.sin(y*.37)*3)*.5+Math.sin(y*1.3+x*.21)*.5:((x%6<3)!==(y%6<3)?.6:-.6);im.data[i]=128+n*22;im.data[i+1]=128+Math.cos(x*.7+y*.5)*18*(boots?1:.4);im.data[i+2]=255;im.data[i+3]=255}
+  g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(6,6);return _lnT[k]=t}
 AIM.mkShaft=function(S,hexc){const J=this.rig.joints,a=J['an'+S],k=J['kn'+S],col=CV(hexc),st=[],dir=[k[0]-a[0],k[1]-a[1],k[2]-a[2]];
   for(let i=0;i<=6;i++){const y=.05+.17*i/6,t=(y-a[1])/dir[1],cx=a[0]+dir[0]*t,cz=a[2]+dir[2]*t+.004,r=.034+.01*(i/6)+(i===6?.002:0),p=[];for(let q=0;q<=16;q++){const f=q/16*Math.PI*2;p.push([cx+r*Math.sin(f),y,cz+r*1.08*Math.cos(f)])}st.push({p})}
   const m=new THREE.Mesh(loft(st,col,false),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide}));m.castShadow=true;return m};
@@ -234,6 +302,77 @@ AIM.mkCloth=function(ge,c,s,hide){const R=this.reg;if(!R)return[];const o={...AI
 // まばたき：目を閉じた顔のテクスチャをもう1枚用意しておき、まばたきの一瞬だけ切りかえる（まぶたを顔の表面にそのまま描くので、浮いたりずれたりしない）
 AIM.blink=function(ch,dt){const m=ch.ai&&ch.ai.material,u=m&&m.userData;if(!u||!u.closed)return;const want=ch.blink<0?u.closed:u.open;if(m.map!==want)m.map=want};
 
+// ---- 「自分で作る」人物と同じ服を着せる ----
+// 服はもともと「自分で作る」人物の体に合わせて作られている。①骨をこのモデルの関節に動かして服もいっしょに動かし（おおまかに体型をそろえる）、
+// ②服のそれぞれの点を、いちばん近い元の体の点が、このモデルの体の表面へ移るのと同じだけ動かし、③なめらかにならし、④体にめり込む所は外へ押し出す。
+// 服で隠れるモデルの体の面（元の服や肌）は描かない
+AIM.wear=function(ch,sm,ge,s){const root=ch.root;root.updateMatrixWorld(true);let body=null;const gars=[],rig=[];
+  root.traverse(o=>{if(o.userData&&o.userData.mhBody)body=o;else if(o.userData&&o.userData.wear){if(o.isSkinnedMesh)gars.push(o);else rig.push(o)}});
+  if(!body||(!gars.length&&!rig.length))return;
+  // 服の面を細かく分ける（1つの三角形を4つに、2回）。細かいほど、胸などのふくらみにぴったり沿って、面が体を突き抜けにくい
+  const subdiv=ge=>{const ix=ge.index.array,at=ge.attributes,names=Object.keys(at),n0=at.position.count,mid=new Map(),add={};for(const k of names)add[k]=[];let n=n0;
+    const m=(a,b)=>{const key=a<b?a*4194304+b:b*4194304+a;let v=mid.get(key);if(v!==undefined)return v;v=n++;mid.set(key,v);
+      for(const k of names){const A_=at[k],sz=A_.itemSize;for(let c=0;c<sz;c++){const va=A_.array[a*sz+c],vb=A_.array[b*sz+c];add[k].push(k==='skinIndex'||k==='aWz'?va:k==='skinWeight'?va:(va+vb)/2)}}return v};
+    const out=[];for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],c=ix[t+2],ab=m(a,b),bc=m(b,c),ca=m(c,a);out.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca)}
+    const g2=new THREE.BufferGeometry();for(const k of names){const A_=at[k],sz=A_.itemSize,T=A_.array.constructor,arr=new T(n*sz);arr.set(A_.array.subarray(0,n0*sz));arr.set(add[k],n0*sz);g2.setAttribute(k,new THREE.BufferAttribute(arr,sz,A_.normalized))}
+    g2.setIndex(out);return g2};
+  
+  const V=THREE.Vector3,tmp=new V();
+  // このモデルの体の表面（髪はのぞく）：位置と法線を、3cm角のます目に分けておく
+  const A=ge.attributes.position,Nn=ge.attributes.normal,U=ge.attributes.uv,R=this.reg,RW=R?R.width:0,RH=R?R.height:0,NA=A.count,ok=new Uint8Array(NA),hd=new Uint8Array(NA),tor=new Uint8Array(NA),orig=new Uint8Array(NA);
+  for(let i=0;i<NA;i++){let cl=1;if(R){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH)));cl=R.data[(py*RW+px)*4]>>5}ok[i]=cl!==2&&cl!==5&&cl!==6?1:0;if(cl===3||cl===4)orig[i]=1;if(R){const px=Math.min(RW-1,Math.max(0,Math.floor(U.getX(i)*RW))),py=Math.min(RH-1,Math.max(0,Math.floor(U.getY(i)*RH))),bo=R.data[(py*RW+px)*4]&31;if(bo===3||(bo===2&&A.getY(i)>.83*s))hd[i]=1;if(bo<2||bo===4||bo===8)tor[i]=1}}
+  const CS=.03*s/1.6,G=new Map(),key=(x,y,z)=>Math.floor(x/CS)+','+Math.floor(y/CS)+','+Math.floor(z/CS);
+  const G2=new Map();for(let i=0;i<NA;i++){if(!ok[i])continue;const k=key(A.getX(i),A.getY(i),A.getZ(i));let a=G.get(k);if(!a)G.set(k,a=[]);a.push(i);if(!hd[i]){let b=G2.get(k);if(!b)G2.set(k,b=[]);b.push(i)}}
+  const near=(x,y,z,maxR=4,GM=G)=>{const cx=Math.floor(x/CS),cy=Math.floor(y/CS),cz=Math.floor(z/CS);let best=-1,bd=1e9;
+    for(let r=0;r<=maxR;r++){for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++){if(Math.max(Math.abs(i),Math.abs(j),Math.abs(k))!==r)continue;const a=GM.get((cx+i)+','+(cy+j)+','+(cz+k));if(!a)continue;for(const q of a){const dx=A.getX(q)-x,dy=A.getY(q)-y,dz=A.getZ(q)-z,d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=q}}}
+      if(best>=0&&Math.sqrt(bd)<r*CS)break}return best};
+  // ① 元の体の点が、骨を動かしたあとどこへ行くか（skeleton をいまの骨の姿勢で計算）
+  body.skeleton.update();const BA=body.geometry.attributes.position,NB=BA.count,bR=new Float32Array(NB*3),bD=new Float32Array(NB*3);
+  for(let i=0;i<NB;i++){body.getVertexPosition(i,tmp);bR[i*3]=tmp.x;bR[i*3+1]=tmp.y;bR[i*3+2]=tmp.z}
+  // ② その点から、このモデルの表面のいちばん近い点までのずれ
+  const yc=.83*s;   // あごの高さ。首から下の元の体は、顔ではなく首・体の表面へ合わせる
+  // 胸まわり（胴体の前と横）は、元の体の点から外向き（法線の向き）に線をのばし、その線のいちばん外側にあるこのモデルの表面へ合わせる
+  // （いちばん近い点に合わせると、ふくらんだ胸の下側に合ってしまい、服を胸が突き抜けるため）
+  const BNn=body.geometry.attributes.normal,ray=(i)=>{const x=bR[i*3],y=bR[i*3+1],z=bR[i*3+2],nx=BNn.getX(i),ny=BNn.getY(i),nz=BNn.getZ(i),cx=Math.floor(x/CS),cy=Math.floor(y/CS),cz=Math.floor(z/CS);let best=-1,ba=-1e9;
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++){const L=G2.get((cx+a)+','+(cy+b)+','+(cz+c));if(!L)continue;for(const q of L){const dx=A.getX(q)-x,dy=A.getY(q)-y,dz=A.getZ(q)-z,al=dx*nx+dy*ny+dz*nz,pp=dx*dx+dy*dy+dz*dz-al*al;if(pp<(.012*s/1.6)**2&&al>-.03*s/1.6&&al<.09*s/1.6&&al>ba){ba=al;best=q}}}
+    return best};
+  for(let i=0;i<NB;i++){const y=bR[i*3+1],torso=y>.6*s&&y<yc&&Math.abs(bR[i*3])<.13*s&&BNn.getZ(i)>-.2;let q=torso?ray(i):-1;if(q<0)q=near(bR[i*3],bR[i*3+1],bR[i*3+2],4,y<yc+.01*s?G2:G);if(q<0)continue;bD[i*3]=A.getX(q)-bR[i*3];bD[i*3+1]=A.getY(q)-bR[i*3+1];bD[i*3+2]=A.getZ(q)-bR[i*3+2]}
+  // ずれをなめらかにならす（元の体の面のつながりにそって）
+  {const ix=body.geometry.index.array,nb=Array.from({length:NB},()=>[]);for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],c=ix[t+2];nb[a].push(b,c);nb[b].push(a,c);nb[c].push(a,b)}
+    for(let it=0;it<8;it++){const S=bD.slice();for(let i=0;i<NB;i++){const l=nb[i];if(!l.length)continue;let x=0,y=0,z=0;for(const k of l){x+=S[k*3];y+=S[k*3+1];z+=S[k*3+2]}const n=l.length;bD[i*3]=.5*S[i*3]+.5*x/n;bD[i*3+1]=.5*S[i*3+1]+.5*y/n;bD[i*3+2]=.5*S[i*3+2]+.5*z/n}}}
+  // 元の体の点（骨を動かす前の位置）を、ます目に分けておく
+  const BG=new Map(),bkey=(x,y,z)=>Math.floor(x/.03)+','+Math.floor(y/.03)+','+Math.floor(z/.03);for(let i=0;i<NB;i++){const k=bkey(BA.getX(i),BA.getY(i),BA.getZ(i));let a=BG.get(k);if(!a)BG.set(k,a=[]);a.push(i)}
+  const bnear=(x,y,z)=>{const cx=Math.floor(x/.03),cy=Math.floor(y/.03),cz=Math.floor(z/.03),out=[];for(let r=1;r<=3&&out.length<4;r++){out.length=0;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++){const a=BG.get((cx+i)+','+(cy+j)+','+(cz+k));if(a)for(const q of a){const dx=BA.getX(q)-x,dy=BA.getY(q)-y,dz=BA.getZ(q)-z;out.push([dx*dx+dy*dy+dz*dz,q])}}}out.sort((a,b)=>a[0]-b[0]);return out.slice(0,4)};
+  const cover=new Uint8Array(NA),sink=new Float32Array(NA*3),clr=.008*s/1.6,gp=[];
+  for(const g of gars){g.skeleton.update();const GA=g.geometry.attributes.position,n=GA.count,out=new Float32Array(n*3);
+    for(let i=0;i<n;i++){g.getVertexPosition(i,tmp);const nb=bnear(GA.getX(i),GA.getY(i),GA.getZ(i));let dx=0,dy=0,dz=0,ws=0;for(const[d2,q]of nb){const w=1/(Math.sqrt(d2)+.004);dx+=bD[q*3]*w;dy+=bD[q*3+1]*w;dz+=bD[q*3+2]*w;ws+=w}
+      if(ws){tmp.x+=dx/ws;tmp.y+=dy/ws;tmp.z+=dz/ws}
+      // 襟元：あごより上へ出る襟やマフラーは、高さを低くたたんで、顔にかからないようにする
+      if(tmp.y>yc)tmp.y=yc+(tmp.y-yc)*.35;
+      // ④ 体の表面より内側（または近すぎ）なら、外へ押し出す
+      const h=near(tmp.x,tmp.y,tmp.z,3);if(h>=0){const ex=tmp.x-A.getX(h),ey=tmp.y-A.getY(h),ez=tmp.z-A.getZ(h),nx=Nn.getX(h),ny=Nn.getY(h),nz=Nn.getZ(h),dn=ex*nx+ey*ny+ez*nz,c2=hd[h]?clr*2.2:clr;if(dn<c2){tmp.x+=nx*(c2-dn);tmp.y+=ny*(c2-dn);tmp.z+=nz*(c2-dn)}}
+      out[i*3]=tmp.x;out[i*3+1]=tmp.y;out[i*3+2]=tmp.z}
+    g.geometry.setAttribute('position',new THREE.BufferAttribute(out,3));g.geometry.computeBoundingSphere();g.visible=true;gp.push(out);g.bind(new THREE.Skeleton(g.skeleton.bones),g.matrixWorld)}
+  // 服の表面を細かく点で取る（三角形の中も）。服のすぐ下にある体の面、服を突き抜けて外へ出ている体の面（胸など）は描かない
+  //（穴の向こうには服の裏地が見えるので、穴には見えない）
+  {const GG=new Map(),gk=(x,y,z)=>Math.floor(x/CS)+','+Math.floor(y/CS)+','+Math.floor(z/CS);
+    for(const g of gars){const P=g.geometry.attributes.position.array,ix=g.geometry.index?g.geometry.index.array:null,nt=ix?ix.length/3:P.length/9;
+      for(let t=0;t<nt;t++){const a=ix?ix[t*3]:t*3,b=ix?ix[t*3+1]:t*3+1,c=ix?ix[t*3+2]:t*3+2;for(let u=0;u<=3;u++)for(let v=0;v<=3-u;v++){const fu=u/3,fv=v/3,fw=1-fu-fv,x=P[a*3]*fw+P[b*3]*fu+P[c*3]*fv,y=P[a*3+1]*fw+P[b*3+1]*fu+P[c*3+1]*fv,z=P[a*3+2]*fw+P[b*3+2]*fu+P[c*3+2]*fv,k=gk(x,y,z);let L=GG.get(k);if(!L)GG.set(k,L=[]);L.push(x,y,z)}}}
+    const lim=.03*s/1.6;
+    for(let h=0;h<NA;h++){if(hd[h]||(!ok[h]&&!(tor[h]&&A.getY(h)<.8*s)))continue;const x=A.getX(h),y=A.getY(h),z=A.getZ(h),nx=Nn.getX(h),ny=Nn.getY(h),nz=Nn.getZ(h),cx=Math.floor(x/CS),cy=Math.floor(y/CS),cz=Math.floor(z/CS),L2=(orig[h]||tor[h]?lim*1.7:lim)**2,tl2=(.012*s/1.6)**2;let hit=false,ab=0,be=0;
+      for(let i=-2;i<=2&&!hit;i++)for(let j=-2;j<=2&&!hit;j++)for(let k=-2;k<=2&&!hit;k++){const L=GG.get((cx+i)+','+(cy+j)+','+(cz+k));if(!L)continue;for(let q=0;q<L.length;q+=3){const dx=L[q]-x,dy=L[q+1]-y,dz=L[q+2]-z,d2=dx*dx+dy*dy+dz*dz;if(d2>=L2)continue;const dn=dx*nx+dy*ny+dz*nz;if(d2-dn*dn<tl2){hit=true;break}if(dn<-.004*s/1.6){if(dy>.008*s/1.6)ab=1;else if(dy<-.008*s/1.6)be=1;else{hit=true;break}if(ab&&be){hit=true;break}}}}   // 胸などが服を突き抜けている所（上にも下にも服がある所）も消す。服のすその下は消さない   // 体の点の真上（法線の向き）に服があるときだけ（服のすその外は消さない）
+      if(hit)cover[h]=1}}
+  // 帯やスカートなど形の決まった服は、このモデルの胴まわり（胸のふくらみも）より少し大きくなるよう、横と前後に広げる
+  for(const o of rig){if(!o.userData.fit||!o.geometry)continue;o.updateMatrixWorld(true);o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,inv=o.matrixWorld.clone().invert(),p=new V();let sx=1,sz=1;
+    const r0x=Math.max(Math.abs(bb.min.x),Math.abs(bb.max.x)),r0z=Math.max(Math.abs(bb.min.z),Math.abs(bb.max.z));
+    for(let h=0;h<NA;h++){if(!tor[h]&&!orig[h])continue;p.set(A.getX(h),A.getY(h),A.getZ(h)).applyMatrix4(sm.matrixWorld).applyMatrix4(inv);if(p.y<bb.min.y||p.y>bb.min.y+(bb.max.y-bb.min.y)*.55)continue;   // 下半分で測る（上のふちが胸にかかっても、帯が大きくなりすぎないように）
+      sx=Math.max(sx,(Math.abs(p.x)+.008)/r0x);sz=Math.max(sz,(Math.abs(p.z)+.008)/r0z)}
+    o.scale.x*=Math.min(sx,1.8);o.scale.z*=Math.min(sz,1.8)}
+  for(const o of rig){o.visible=true;let p=o.parent;while(p&&p!==root){p.visible=true;p=p.parent}}
+  // 服で隠れる体の面は描かない（同じ位置の頂点はまとめて判定）
+  {const ix=ge.index.array,keep=[];for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],c=ix[t+2];if(cover[a]&&cover[b]&&cover[c])continue;keep.push(a,b,c)}ge.setIndex(keep)}
+  ch.aiWear=gars};
+
 // MH.build で作った人物（骨・動きの仕組み）を土台に、見た目だけ取り込んだモデルに入れ替える
 AIM.apply=function(ch,c={}){
   const J=ch.J,R=this.rig.joints,s=ch.p.H,V=THREE.Vector3,W=k=>new V(...R[k]).multiplyScalar(s);
@@ -257,19 +396,23 @@ AIM.apply=function(ch,c={}){
   ch.root.updateMatrixWorld(true);
   const bones=this.rig.bones.map(n=>n==='head'?hb:J[n]);
   const ge=this.geo.clone();this.shape(ge,c);const geU=ge.clone();ge.scale(s,s,s);ge.computeBoundingSphere();
-  const sm=new THREE.SkinnedMesh(ge,this.texFor(c));sm.castShadow=true;sm.receiveShadow=false;   /* 自分の髪の影が顔や髪にギザギザに落ちるのを防ぐ（地面への影は落とす） */sm.frustumCulled=false;
+  const sm=new THREE.SkinnedMesh(ge,this.texFor(c.aiOutfit&&c.aiOutfit!=='own'?{...c,aiTop:'orig',aiBtm:'orig',aiShoe:'none',aiBare:1}:c)   /* 別の服を着るときは、元の服（黒いトップス・ショートパンツ）を肌の色にぬって、すき間から見えないようにする */);sm.castShadow=true;sm.receiveShadow=false;   /* 自分の髪の影が顔や髪にギザギザに落ちるのを防ぐ（地面への影は落とす） */sm.frustumCulled=false;
   // 元の人物の見た目は隠す（骨と手の持ち方の情報はそのまま使う）
   ch.root.traverse(o=>{if(o.isMesh||o.isLine||o.isPoints)o.visible=false});
   const skel=new THREE.Skeleton(bones);ch.root.add(sm);sm.bind(skel);
+  const mhw=c.aiOutfit&&c.aiOutfit!=='own';if(mhw)this.wear(ch,sm,ge,s);
   // 立体の小物を、骨がモデルの形に合っているこの姿勢のうちに取り付ける
   ch.aiX=[];const R0=new THREE.Group();ch.root.add(R0);R0.scale.setScalar(s);R0.updateMatrixWorld(true);
-  if(c.aiShoe&&c.aiShoe!=='none'&&this.rig.feet)for(const S of['L','R']){const g=this.mkShoe(S,c.aiShoe,c.aiShoeC||AI_DEF.aiShoeC);R0.add(g);g.updateMatrixWorld(true);J['an'+S].attach(g);ch.aiX.push(g);
-    if(c.aiShoe==='boots'){const h=this.mkShaft(S,c.aiShoeC||AI_DEF.aiShoeC);R0.add(h);h.updateMatrixWorld(true);J['kn'+S].attach(h);ch.aiX.push(h)}}
+  if(!mhw&&c.aiShoe&&c.aiShoe!=='none'&&this.rig.feet)for(const S of['L','R']){const parts=this.mkFoot(S,c.aiShoe,c.aiShoeC||AI_DEF.aiShoeC,s,skel,sm.bindMatrix);
+    for(const m of parts){if(m.isSkinnedMesh){ch.root.add(m);m.bind(skel,sm.bindMatrix)}else{R0.add(m);m.updateMatrixWorld(true);J[m.userData.bone].attach(m)}ch.aiX.push(m)}}
+  // くつの中に隠れる足の面は描かない（つま先がくつを突き抜けないように）
+  if(!mhw&&c.aiShoe&&c.aiShoe!=='none'&&this.rig.feet){const lim=(c.aiShoe==='boots'?.2:this.rig.joints.anL[1]+.015)*s,P=ge.attributes.position,ix=ge.index.array,out=[];
+    for(let t=0;t<ix.length;t+=3){const a=ix[t],b=ix[t+1],d=ix[t+2];if(P.getY(a)<lim&&P.getY(b)<lim&&P.getY(d)<lim)continue;out.push(a,b,d)}ge.setIndex(out)}
   ch.root.remove(R0);
   // 布の層ですっかり隠れる体の面は描かない（元の服のすそのギザギザなどが、新しい服を突き抜けて見えないように）
-  {const hide=new Set(),cl=this.mkCloth(geU,c,s,hide);for(const m of cl){ch.root.add(m);m.bind(skel,sm.bindMatrix)}
+  {const hide=new Set(),cl=mhw?[]:this.mkCloth(geU,c,s,hide);for(const m of cl){ch.root.add(m);m.bind(skel,sm.bindMatrix)}
     if(hide.size){const ix=ge.index.array,out=[];for(let t=0;t<ix.length;t+=3)if(!hide.has(t))out.push(ix[t],ix[t+1],ix[t+2]);ge.setIndex(out)}}
-  if(c.aiBtm&&c.aiBtm[0]==='s'&&this.rig.skirt){const sk=this.mkSkirt(c.aiBtm,c.aiBtmC||AI_DEF.aiBtmC,c.aiBtmP||'plain',s);ch.root.add(sk);sk.bind(skel,sm.bindMatrix);ch.aiSkirt=sk}
+  if(!mhw&&c.aiBtm&&c.aiBtm[0]==='s'&&this.rig.skirt){const sk=this.mkSkirt(c.aiBtm,c.aiBtmC||AI_DEF.aiBtmC,c.aiBtmP||'plain',s);ch.root.add(sk);sk.bind(skel,sm.bindMatrix);ch.aiSkirt=sk}
 
   for(const S of['L','R'])for(const n of['sh','el','wr','th','kn','an'])J[n+S].rotation.set(0,0,0);
   // 3. 歩き方・座り方の計算に使う寸法を、このモデルに合わせる
@@ -278,4 +421,6 @@ AIM.apply=function(ch,c={}){
   Object.assign(ch.p,{hipY,legL:thighL+shinL+ankleY,thighL,shinL,ankH:ankleY,rTh:.058*s,uaL:len.shL[0],rh:.075*s});
   // 腕が体をよける判定（体の太さの輪）も、このモデルの体型に合わせる
   if(this.rig.col)ch.col={sy:W('spine').y,hy:W('hips').y,rings:this.rig.col.map(q=>q.map(x=>x*s))};
+  // 口の位置の目印（頭の骨につける）：飲むしぐさで、カップを口元へ運ぶのに使う
+  {const F=this.rig.face;if(F){const mu=new THREE.Object3D(),mx=F.M[0]+F.U[0]*-.036,my=F.M[1]+F.U[1]*-.036;ch.root.updateMatrixWorld(true);const w=new THREE.Vector3(mx*s,my*s,.074*s);ch.root.localToWorld(w);J.head.worldToLocal(w);mu.position.copy(w);J.head.add(mu);ch.mouth=mu}}
   ch.hhS=1+(c.aiHead||0)*.12;ch.ai=sm;ch.root.updateMatrixWorld(true);return ch};

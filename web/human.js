@@ -345,10 +345,10 @@ MH.build=function(c,opt){
   const skinAge=(c.age==='sen')?'old':(c.age==='mid')?'middleage':'young';
   const skinF=(c.faceRef&&!m&&!kid)?'skin_ref_female.jpg':`skin_${skinAge}_${g}.jpg`;   // 写真の顔に寄せた肌（顔部分に参考写真を焼き込み済み）
   const skinMat=new THREE.MeshPhysicalMaterial({map:tex(skinF),color:skinCol,roughness:(c.faceRef&&!m&&!kid)?.58:.72,sheen:.3,sheenRoughness:.7,sheenColor:new THREE.Color('#ffb8a0'),emissive:skinCol.clone().multiplyScalar(.2),emissiveMap:tex(skinF),envMapIntensity:.7});
-  const body=addSkin(mkGeo((a,b,c2)=>!(covered[a]&&covered[b]&&covered[c2]),0,true),skinMat);
+  const body=addSkin(mkGeo((a,b,c2)=>!(covered[a]&&covered[b]&&covered[c2]),0,true),skinMat);body.userData.mhBody=1;   // 取り込んだモデルに服を着せかえるときの目印（体）
   const ytex=O==='yukata'&&opt.patternTex?opt.patternTex(TP,EX,0):null;if(ytex)ytex.repeat.set(10,10);
   for(const[mask,col,off]of shells){const mat=col==='Y'?new THREE.MeshStandardMaterial({map:ytex,roughness:.9,side:THREE.DoubleSide,normalMap:wrinkleTex(),normalScale:new THREE.Vector2(.8,.8)}):new THREE.MeshStandardMaterial({color:col,roughness:O==='down'?.6:.88,side:THREE.DoubleSide,normalMap:wrinkleTex(),normalScale:new THREE.Vector2(.8,.8)});
-    addSkin(mkGeo((a,b,c2)=>mask(a)&&mask(b)&&mask(c2),off,false),mat)}
+    addSkin(mkGeo((a,b,c2)=>mask(a)&&mask(b)&&mask(c2),off,false),mat).userData.wear=1}
   const inBody=new Uint8Array(NV);for(let k=0;k<bmap.length;k++)inBody[bmap[k]]=1;function covBody(v){return inBody[v]===1}
   // ---------- 6. head attachments: eyes, brows, lashes, hair ----------
   const hc=new THREE.Group();let top=-1e9,hx=0,hz0=1e9,hz1=-1e9;const eyeLvl=JP.head.y+(y1-y0)*K*0+0;
@@ -384,7 +384,7 @@ MH.build=function(c,opt){
  float base=.00016*sin(dot(vBind,vec3(97.,61.,143.))+2.*sin(dot(vBind,vec3(-13.,29.,17.))))*sin(dot(vBind,vec3(-53.,121.,37.))+1.7*sin(dot(vBind,vec3(19.,-23.,31.))));
  float h=vWr*.0032*f+base;vec3 spv=-vViewPosition,sx=dFdx(spv),sy=dFdy(spv);vec2 dh=vec2(dFdx(h),dFdy(h));vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);
  normal=normalize(abs(det)*normal-sign(det)*(dh.x*r1+dh.y*r2));}`)};mat.customProgramCacheKey=()=>'garwrk1'}
-    return addSkin(f.ge,mat)};
+    const gm=addSkin(f.ge,mat);gm.userData.wear=1;return gm};
   if(gar)for(const k of gar)garment(k);
   /* 目の大きさのスライダー：まぶたのすき間だけでなく黒目も一緒に大きく／小さくする（白目ばかり増えて小さく見えないように） */
   const eyeK=clamp(1+.14*((c.eyeS==null?.5:c.eyeS)-((c.faceRef&&!m&&!kid)?REF_SL.eyeS:.5)),.86,1.12);
@@ -516,16 +516,16 @@ if(!(gl_FragColor.r==gl_FragColor.r&&gl_FragColor.g==gl_FragColor.g&&gl_FragColo
   if(!gar)for(const S of['L','R']){const bx=new THREE.Box3();const an=bi('an'+S);for(let v=0;v<NV;v++)if(wOf(v,an)>.5){bx.expandByPoint(new THREE.Vector3(P[v*3],P[v*3+1],P[v*3+2]))}
     const sz=bx.getSize(new THREE.Vector3()),ce=bx.getCenter(new THREE.Vector3());const hgt=Math.min(sz.y,JP['an'+S].y+.03);
     const sh=new THREE.Mesh(new RoundedBoxGeometry(sz.x*1.12,hgt,sz.z*1.06,3,Math.min(sz.x,hgt)*.42),std(shoe,{roughness:.6}));sh.castShadow=true;
-    sh.position.set(ce.x,hgt/2,ce.z).sub(JP['an'+S]);J['an'+S].add(sh);
-    const so=new THREE.Mesh(new RoundedBoxGeometry(sz.x*1.16,.02,sz.z*1.08,2,.008),std('#3a3a3a'));so.position.set(ce.x,.01,ce.z).sub(JP['an'+S]);J['an'+S].add(so)}
+    sh.position.set(ce.x,hgt/2,ce.z).sub(JP['an'+S]);J['an'+S].add(sh);sh.userData.wear=1;
+    const so=new THREE.Mesh(new RoundedBoxGeometry(sz.x*1.16,.02,sz.z*1.08,2,.008),std('#3a3a3a'));so.position.set(ce.x,.01,ce.z).sub(JP['an'+S]);J['an'+S].add(so);so.userData.wear=1}
   const ell=(r0x,r0z,r1x,r1z,L,mat)=>{const ge=new THREE.CylinderGeometry(1,1,L,28,6,true),p=ge.attributes.position;for(let k=0;k<p.count;k++){const t=.5-p.getY(k)/L;p.setX(k,p.getX(k)*lerp(r0x,r1x,t));p.setZ(k,p.getZ(k)*lerp(r0z,r1z,t))}ge.computeVertexNormals();const me=new THREE.Mesh(ge,mat);me.castShadow=true;return me};
   if(skirt||robe){const L=robe?(waistY-ankleY-.06):Math.max(.12,(waistY-JP.knL.y)*(skirt[1]*1.35));const sk=new THREE.Group();sk.position.set(0,waistY-JP.hips.y,wst.zc);J.hips.add(sk);
     const mat=robe?new THREE.MeshStandardMaterial({map:ytex,roughness:.9,side:THREE.DoubleSide}):std(skirt[0],{side:THREE.DoubleSide});
-    const fl=robe?1.12:1.55+.25*(skirt?skirt[1]:0);const me=ell(wst.rx*1.06,wst.rz*1.08,hip.rx*fl,hip.rz*fl*1.05,L,mat);me.position.y=-L/2+.01;sk.add(me);J.skirt=sk}
-  if(robe){const ob=ell(wst.rx*1.1,wst.rz*1.14,wst.rx*1.1,wst.rz*1.14,.13,std(BT,{roughness:.7}));ob.position.set(0,.06,wst.zc);J.spine.add(ob);
-    if(!m){const bw=new THREE.Mesh(new RoundedBoxGeometry(wst.rx*1.5,.14,.07,2,.02),std(BT,{roughness:.7}));bw.position.set(0,.07,wst.zc-wst.rz*1.25);J.spine.add(bw)}
-    for(const S of['L','R']){const sl=new THREE.Mesh(new RoundedBoxGeometry(.07,dims['sh'+S][0]*1.5,.2,2,.02),new THREE.MeshStandardMaterial({map:ytex,roughness:.9}));sl.position.set(0,-dims['sh'+S][0]*.95,-.03);sl.castShadow=true;J['sh'+S].add(sl)}}
-  if(!gar){const cc=O==='suit'?'#f5f5f5':O==='yukata'?EX:(O==='uniform'&&m)?BT:TP;const cl=new THREE.Mesh(new THREE.TorusGeometry(1,.16,8,28),std(cc));cl.rotation.x=Math.PI/2-.3;cl.scale.set(nk.rx*1.42,nk.rz*1.5,nk.rx*.75);cl.position.set(0,collarY-JP.spine.y-.022,nk.zc+.004);J.spine.add(cl)}
+    const fl=robe?1.12:1.55+.25*(skirt?skirt[1]:0);const me=ell(wst.rx*1.06,wst.rz*1.08,hip.rx*fl,hip.rz*fl*1.05,L,mat);me.position.y=-L/2+.01;sk.add(me);J.skirt=sk;me.userData.wear=1;me.userData.fit=1}
+  if(robe){const ob=ell(wst.rx*1.1,wst.rz*1.14,wst.rx*1.1,wst.rz*1.14,.13,std(BT,{roughness:.7}));ob.position.set(0,.06,wst.zc);J.spine.add(ob);ob.userData.wear=1;ob.userData.fit=1;
+    if(!m){const bw=new THREE.Mesh(new RoundedBoxGeometry(wst.rx*1.5,.14,.07,2,.02),std(BT,{roughness:.7}));bw.position.set(0,.07,wst.zc-wst.rz*1.25);J.spine.add(bw);bw.userData.wear=1}
+    for(const S of['L','R']){const sl=new THREE.Mesh(new RoundedBoxGeometry(.07,dims['sh'+S][0]*1.5,.2,2,.02),new THREE.MeshStandardMaterial({map:ytex,roughness:.9}));sl.position.set(0,-dims['sh'+S][0]*.95,-.03);sl.castShadow=true;J['sh'+S].add(sl);sl.userData.wear=1}}
+  if(!gar){const cc=O==='suit'?'#f5f5f5':O==='yukata'?EX:(O==='uniform'&&m)?BT:TP;const cl=new THREE.Mesh(new THREE.TorusGeometry(1,.16,8,28),std(cc));cl.rotation.x=Math.PI/2-.3;cl.scale.set(nk.rx*1.42,nk.rz*1.5,nk.rx*.75);cl.position.set(0,collarY-JP.spine.y-.022,nk.zc+.004);J.spine.add(cl);cl.userData.collar=1}
   // ---- 小物：頭・髪・体・服の表面を測り、その外側に沿わせて作る（食い込み防止） ----
   const obs=[];for(let v=0;v<NV;v++)if(inBody[v]&&P[v*3+1]>JP.spine.y)obs.push(P[v*3],P[v*3+1],P[v*3+2]);
   for(const a of garPts)for(let i=0;i<a.length;i+=3)if(a[i+1]>JP.spine.y)obs.push(a[i],a[i+1],a[i+2]);

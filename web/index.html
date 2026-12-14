@@ -116,7 +116,7 @@ details.fold{margin:8px 0;padding:6px 10px;border-radius:10px;background:rgba(25
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MH} from './human.js';import {AIM,AI_DEF} from './ai_model.js';import {CARS} from './car.js';const CAR_FILES=['shvan','lct','van001','props','traffic'];
+import {MH} from './human.js';import {AIM,AI_DEF} from './ai_model.js';window.__AIM=AIM;import {CARS} from './car.js';const CAR_FILES=['shvan','lct','van001','props','traffic'];
 window.__mod=true;
 const G=window.G={hooks:{},dyn:[],lock:false,paused:false,noFuel:false};
 
@@ -797,7 +797,7 @@ function patternTex(base,acc,kind){const cv=document.createElement('canvas');cv.
 let _ht;function hairTex(){if(_ht)return _ht;const cv=document.createElement('canvas');cv.width=8;cv.height=128;const g=cv.getContext('2d');g.fillStyle='#c4c4c4';g.fillRect(0,0,8,128);const gr=g.createLinearGradient(0,30,0,50);gr.addColorStop(0,'#c4c4c4');gr.addColorStop(.5,'#ffffff');gr.addColorStop(1,'#c4c4c4');g.fillStyle=gr;g.fillRect(0,30,8,20);_ht=new THREE.CanvasTexture(cv);_ht.colorSpace=THREE.SRGBColorSpace;return _ht}
 function buildChar(c){
   if(HATS.includes(c.acc))c={...c,acc:'none'};   // 以前の設定に帽子が残っていても、かぶらせない
-  if(c.style==='mh'&&MH.ready){try{if(c.model==='hi3d'&&AIM.ready){try{return AIM.apply(MH.build({...c,gender:'f',age:'a20',faceRef:false,acc:'none'},{patternTex,shade}),{...AI_DEF,...c})}catch(e){console.error('ai model',e)}}return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
+  if(c.style==='mh'&&MH.ready){try{if(c.model==='hi3d'&&AIM.ready){try{const ow=c.aiOutfit&&c.aiOutfit!=='own';return AIM.apply(MH.build({...c,gender:'f',age:'a20',faceRef:false,acc:'none',outfit:ow?c.aiOutfit:'casual'},{patternTex,shade}),{...AI_DEF,...c})}catch(e){console.error('ai model',e)}}return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
   REAL=c.style!=='anime';
   const m=c.gender==='m',ag=AGE[c.age],kid=c.age==='kid',sen=c.age==='sen',bt=BODY[c.body];
   const T=c.tou,H=ag.h[m?1:0]*(.8+.2*clamp((T-2.5)/4,0,1));
@@ -973,6 +973,23 @@ function feetFloor(){if(!ch||!carParts)return null;const r=ch.root,k=(mode==='dr
   let v=null;try{const ry=r.rotation.y||0,fx=Math.sin(ry),fz=Math.cos(ry),hy=r.position.y+ch.p.hipY,hs=[];for(const f of[.3,.42,.52])for(const sd of[-.09,.09]){const x=r.position.x+fx*f+fz*sd,z=r.position.z+fz*f-fx*sd,d=carRay([x,hy-.12,z],[0,-1,0],1.2);if(d!=null)hs.push(hy-.12-d)}
     if(hs.length>=3){hs.sort((a,b)=>a-b);v=hs[Math.floor(hs.length/2)]}}catch(e){}
   ch._ffK=k;ch._ffV=v;return v}
+// 腕の2関節IK：肩・ひじの角度を決めて、手首（＋手の長さ off）を目標の位置 T へ届かせる。w で元の動き（FK）とまぜる
+const _q0=new THREE.Quaternion();
+function armIK(S,s,T,pole,w,off=.07){const J=ch.J,sh=J['sh'+S],el=J['el'+S],wr=J['wr'+S],I=_ik,a=Math.abs(el.position.y),b=Math.abs(wr.position.y)+off;
+  ch.root.updateMatrixWorld(true);sh.getWorldPosition(I.S);I.d.subVectors(T,I.S);const d=Math.min(I.d.length(),(a+b)*.985);I.d.normalize();
+  const phi=Math.PI-Math.acos(clamp((a*a+b*b-d*d)/(2*a*b),-1,1));
+  I.a.set(0,-a-b*Math.cos(phi),b*Math.sin(phi)).normalize();I.b.set(0,-1,0).addScaledVector(I.a,I.a.y);if(I.b.lengthSq()<1e-6)I.b.set(0,0,-1);I.b.normalize();I.c.crossVectors(I.a,I.b);I.ml.makeBasis(I.a,I.b,I.c);
+  I.u.copy(pole).addScaledVector(I.d,-pole.dot(I.d)).normalize();I.c.crossVectors(I.d,I.u);I.mw.makeBasis(I.d,I.u,I.c);
+  I.mw.multiply(I.ml.transpose());I.q.setFromRotationMatrix(I.mw);sh.parent.getWorldQuaternion(I.pq);_q0.copy(I.pq.invert().multiply(I.q));sh.quaternion.slerp(_q0,w);
+  el.rotation.x+=(-phi-el.rotation.x)*w;el.rotation.y*=1-w;el.rotation.z*=1-w}
+// お茶・コーヒーを飲む：カップを持った右手を、口元までまっすぐ運ぶ（体の大きさや頭の位置が変わっても、口に届くように）
+function teaIK(){if(!ch||!ch.J.wrR||!ch.J.hc)return;const t=performance.now()/1000,c=(Math.sin(t*.9)+1)/2,u=sstep(.35,.8,c),k=u*u*(3-2*u);if(k<.01)return;
+  ch.root.updateMatrixWorld(true);const hc=ch.J.hc.getWorldPosition(new THREE.Vector3()),q=ch.J.head.getWorldQuaternion(new THREE.Quaternion()),fw=new THREE.Vector3(0,0,1).applyQuaternion(q),up=new THREE.Vector3(0,1,0).applyQuaternion(q),
+    rt=new THREE.Vector3(-1,0,0).applyQuaternion(ch.root.getWorldQuaternion(new THREE.Quaternion())),rh=ch.p.rh||.075*ch.p.H/1.6;
+  // 口の少し前・下に、カップを持つ手首を置く（カップのふちが唇に当たる位置）
+  const mouth=ch.mouth?ch.mouth.getWorldPosition(new THREE.Vector3()):hc.clone().addScaledVector(fw,rh*1.05).addScaledVector(up,-rh*.55),T=mouth.clone().addScaledVector(fw,.055*ch.p.H/1.6).addScaledVector(up,-.085*ch.p.H/1.6).addScaledVector(rt,.02);
+  const pole=new THREE.Vector3(0,-1,0).addScaledVector(rt,.9).addScaledVector(fw,-.2).normalize();armIK('R',1,T,pole,k,.035);
+  ch.J.neck.rotation.x-=.05*k;ch.J.head.rotation.x-=.12*k}   // 飲むときは、あごを少し上げる
 function driveIK(){const sg=carParts.swG;if(!sg||!ch||!ch.J.shL||!ch.J.wrL)return;car.updateMatrixWorld(true);const I=_ik,R=(carParts.swR||.185)-.004,dl=clamp(-CAR.steer*.9,-.55,.55);
   for(const[S,s]of[['L',1],['R',-1]]){const sh=ch.J['sh'+S],el=ch.J['el'+S],wr=ch.J['wr'+S],a=Math.abs(el.position.y),b=Math.abs(wr.position.y)+.07;
     sh.getWorldPosition(I.S);I.T.set(s*R*Math.cos(dl),s*R*Math.sin(dl)+.01,-.03);sg.localToWorld(I.T);I.d.subVectors(I.T,I.S);const d=Math.min(I.d.length(),(a+b)*.995);I.d.normalize();
@@ -1736,7 +1753,10 @@ function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';let cu
     const fold=(id,title,keys,fn)=>{const dt=document.createElement('details');dt.className='fold';dt.open=!!FOLD[id];dt.ontoggle=()=>{FOLD[id]=dt.open};const sm=document.createElement('summary');sm.textContent=title;dt.appendChild(sm);const prev=cur;cur=dt;fn();
       const b=document.createElement('button');b.textContent='この項目をモデルのままにもどす';b.style.cssText='font-size:12px;margin:2px 0 6px';b.onclick=()=>{for(const k of keys)c[k]=AI_DEF[k];changed()};dt.appendChild(b);cur=prev;el.appendChild(dt)};
     const PAT={plain:'無地',border:'ボーダー',check:'チェック',dot:'水玉'};
-    fold('aiCloth','服（きせかえ）',['aiTop','aiTopC','aiTopP','aiBtm','aiBtmC','aiBtmP','aiShoe','aiShoeC'],()=>{
+    row('服装',seg('aiOutfit',{own:'モデルの服をきせかえ',...OUTF},k=>{if(k!=='own')[c.top,c.bottom,c.ex]=OPAL[k]}));
+    if(c.aiOutfit&&c.aiOutfit!=='own'){const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='「自分で作る」人物と同じ、仕立て済みの服を、このモデルの体型に合わせて着せています。';el.appendChild(d);
+      if(c.aiOutfit==='yukata'){row('浴衣の地色',sw('top',SW.cloth));row('帯の色',sw('bottom',SW.cloth));row('柄の色',sw('ex',SW.cloth))}}
+    else fold('aiCloth','服（きせかえ）',['aiTop','aiTopC','aiTopP','aiBtm','aiBtmC','aiBtmP','aiShoe','aiShoeC'],()=>{
       row('トップス',seg('aiTop',{orig:'モデルのまま',tank:'タンクトップ',tee:'Tシャツ',long:'長そで'}));row(c.aiTop==='orig'?'トップスの色（モデルの服）':'トップスの色',sw('aiTopC',SW.cloth));if(c.aiTop!=='orig')row('トップスの柄',seg('aiTopP',PAT));
       row('ボトムス',seg('aiBtm',{orig:'モデルのまま',half:'ひざ丈パンツ',long:'ロングパンツ',skirtS:'ミニスカート',skirtM:'ひざ丈スカート',skirtL:'ロングスカート'}));row(c.aiBtm==='orig'?'ボトムスの色（モデルの服）':'ボトムスの色',sw('aiBtmC',SW.cloth));if(c.aiBtm!=='orig')row('ボトムスの柄',seg('aiBtmP',PAT));
       row('くつ',seg('aiShoe',{none:'はだし',sneaker:'スニーカー',boots:'ブーツ'}));if(c.aiShoe!=='none')row('くつの色',sw('aiShoeC',SW.cloth))});
@@ -1788,7 +1808,7 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();let dt=M
     else st={mode:'walk',v:W.v,auto:true};
     if((mode==='walk'&&!G.boat)||mode==='creator'){st.fg=footProbe(ch,W.y,dt);st.hold=ch.hold||null;if(st.hold&&!st.gest)st.auto=false}   // 物を持っているあいだは、腕を大きく動かす自動のしぐさは休む
     if(st.mode==='sit'&&(mode==='drive'||mode==='inside')&&!G.boat){const fl=mode==='drive'?seatFit().floor:null,f2=fl!=null?fl:feetFloor();if(f2!=null){const sf=mode==='drive'?seatFit():null;st.leg={f:f2-ch.root.position.y,w:sf&&sf.wall!=null?sf.wall-ch.root.position.z:null}}}
-    animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;if(mode==='inside')inAvoid(rdt||dt);else if(carParts&&carParts.obsMoved)inAvoid(0,true);
+    animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(st.act==='tea')teaIK();if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;if(mode==='inside')inAvoid(rdt||dt);else if(carParts&&carParts.obsMoved)inAvoid(0,true);
     ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?(ch.hhS||1):.001);if(ch.ai){aiHead(ch,dt,st);AIM.blink(ch,dt)}}
   G.hooks.update&&G.hooks.update(dt,rdt,now);
   camUpdate(dt);

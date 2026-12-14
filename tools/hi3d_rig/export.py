@@ -50,6 +50,7 @@ for i in range(1,len(ys)):dr[i]=np.maximum(prof[i],dr[i-1])   # 布は上の広�
 dr=ndimage.uniform_filter1d(dr,5,axis=1,mode='wrap')
 r['skirt']={'c':c0.tolist(),'ys':ys.tolist(),'r':np.round(dr,4).tolist(),'body':np.round(prof,4).tolist()}
 print('skirt waist r',dr[0].min().round(3),dr[0].max().round(3),'hip',dr[12].min().round(3),dr[12].max().round(3))
-r['flip']=[int(t) for t in np.where(np.load('flip.npy'))[0]]   # 表裏が逆になっている三角形（向きを直す）
+r['flip']=[int(t) for t in np.where(np.load('flip.npy'))[0]]
+r['zrm']=[int(t) for t in np.load('zrm.npy')]   # 重なって画面でちらつく（ギザギザに見える）面   # 表裏が逆になっている三角形（向きを直す）
 json.dump(r,open('hi3d_rig.json','w'))
 np.save('face_frame.npy',np.r_[M,Rv,Uv])
