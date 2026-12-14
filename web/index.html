@@ -116,7 +116,7 @@ details.fold{margin:8px 0;padding:6px 10px;border-radius:10px;background:rgba(25
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MH} from './human.js';import {AIM,AI_DEF} from './ai_model.js';window.__AIM=AIM;import {CARS} from './car.js';const CAR_FILES=['shvan','lct','van001','props','traffic'];
+import {MH} from './human.js';import {AIM,AI_DEF} from './ai_model.js';window.__AIM=AIM;import {CARS} from './car.js';
 window.__mod=true;
 const G=window.G={hooks:{},dyn:[],lock:false,paused:false,noFuel:false};
 
@@ -164,7 +164,9 @@ let loaded=false;LM.onLoad=()=>{loaded=true;finishLoad()};
 LM.onError=u=>{$('#lmsg').textContent='一部の画像が読み込めませんでした（'+u+'）'};
 LM.itemStart('mh');MH.load().then(()=>{if(typeof rebuildChar==='function'&&typeof ch!=='undefined'&&ch)rebuildChar()}).catch(e=>console.warn('mh',e)).finally(()=>LM.itemEnd('mh'));
 LM.itemStart('ai');AIM.load().then(()=>{if(typeof rebuildChar==='function'&&typeof ch!=='undefined'&&ch&&SV.cfg.model==='hi3d')rebuildChar()}).catch(e=>console.warn('ai model',e)).finally(()=>LM.itemEnd('ai'));
-LM.itemStart('car');CARS.load(CAR_FILES).then(()=>{applyCarData();applyCarData2();if(typeof carParts!=='undefined'&&carParts){carParts.type='';rebuildCar();setCarColor(SV.cfg.carC)}}).catch(e=>console.warn('car',e)).finally(()=>LM.itemEnd('car'));
+const GLB_OF={van:'shvan',euro:'van001',cab:'lct'};
+// 車は、選んでいる1台ぶんだけ読む（ほかの車は、選んだときに読む）
+LM.itemStart('car');CARS.meta(['shvan','lct','van001']).then(()=>CARS.load([GLB_OF[(SV.cfg&&SV.cfg.carT)||'van']||'shvan','props','traffic'])).then(()=>{applyCarData();applyCarData2();if(typeof carParts!=='undefined'&&carParts){carParts.type='';rebuildCar();setCarColor(SV.cfg.carC)}}).catch(e=>console.warn('car',e)).finally(()=>LM.itemEnd('car'));
 // sky
 LM.itemStart('sky');
 {const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;
@@ -716,6 +718,8 @@ const HAIR={short:'ショート',bob:'ボブ',long:'ロング',pony:'ポニー�
 // 参考写真に寄せた女性（顔の比率・肌・前髪・服）。顔の写真は肌の素材 mh/skin_ref_female.jpg に焼き込み済み
 const REF_PRESET={"faceT": "egg", "eyeT": "almond", "eyeS": 0.3, "faceR": 0.3, "noseS": -0.25, "noseW": -0.05, "lipV": 0.7, "mouthW": 0, "hgt": 158, "age": "a20", "gender": "f", "body": "slim", "hair": "long", "hairC": "#1a1514", "skin": "#fde6d6", "eye": "#2a1d17", "exp": "normal", "outfit": "ref", "btm": "pants", "top": "#efe7da", "bottom": "#d3c9bd", "faceW": 0, "jawW": 0, "chinW": 0.1, "cheekB": 0, "chinH": 0, "lipC": "none", "faceRef": true, "eyeA": 0, "cheekV": 0.2, "cheekH": 0, "earP": 0.7, "browA": -0.2, "browH": 0, "ex": "#efe7da", "acc": "none"};
 const OUTF={ref:'ブラウス＆パンツ',down:'ジャケット＆マフラー',casual:'Tシャツ＆ジーンズ',outdoor:'ジャケット',yukata:'浴衣',uniform:'きれいめ（茶靴）',suit:'スーツ・ブラウス',dress:'夏の軽装',jersey:'スポーツウェア'};
+// 選べる服（浴衣・きれいめ（茶靴）は選択肢から外す）
+const OUTF_SEL=Object.fromEntries(Object.entries(OUTF).filter(([k])=>k!=='yukata'&&k!=='uniform'));
 const OPAL={ref:['#efe7da','#d3c9bd','#efe7da'],down:['#e9a23b','#4a5568','#c0392b'],casual:['#f3efe6','#3d5a80','#e07a5f'],outdoor:['#2f6f5e','#8b7d5c','#f2c14e'],yukata:['#24365e','#e0b84c','#f6f1e7'],uniform:['#f7f7f7','#1f2b4a','#c0392b'],suit:['#2b3445','#2b3445','#9b2c3a'],dress:['#f2a7b5','#f2a7b5','#ffffff'],jersey:['#1f4fa0','#1f4fa0','#ffffff']};
 const BTM={pants:'ロングパンツ',shorts:'ショートパンツ',skirt:'スカート'};
 const ACC={none:'なし'};   // 被り物（帽子）とメガネは外した
@@ -1421,7 +1425,7 @@ function buildVan(color,type='van'){
 /* ============ state ============ */
 const SAVEK='kurumatabi3d-v1';
 let SV={cfg:{...CFG_DEF},stamps:[],tod:1};
-try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');if(d&&d.cfg)SV={...SV,...d,cfg:{...CFG_DEF,...d.cfg}}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');if(d&&d.cfg)SV={...SV,...d,cfg:{...CFG_DEF,...d.cfg}};if(!OUTF_SEL[SV.cfg.outfit])SV.cfg.outfit='casual';if(SV.cfg.aiOutfit&&SV.cfg.aiOutfit!=='own'&&!OUTF_SEL[SV.cfg.aiOutfit])SV.cfg.aiOutfit='own'}catch(e){}
 if(!SV.mh1){SV.mh1=1;SV.cfg.tou=AGE[SV.cfg.age]?AGE[SV.cfg.age].t:7.3}
 SV.cfg.style='mh';
 const save=()=>{try{localStorage.setItem(SAVEK,JSON.stringify(SV))}catch(e){}};
@@ -1463,7 +1467,7 @@ function placeChar(){if(!ch)return;
     else{ch.root.position.set(q[0],q[1]+ch.p.rTh*.8-ch.p.hipY,q[2]);ch.root.rotation.set(0,sp.yaw||0,0)}ch.inBase=ch.root.position.clone()}
   else{scene.add(ch.root);ch.root.position.set(W.x,W.y,W.z);ch.root.rotation.set(0,W.yaw,0)}}
 function setCarColor(c){carParts.paint.color.set(c)}
-function rebuildCar(){const t=VSPEC[SV.cfg.carT]?SV.cfg.carT:'van';if(carParts&&carParts.type===t)return;if(car){if(ch&&ch.root.parent===carParts.body)scene.add(ch.root);scene.remove(car);car.traverse(o=>{o.geometry&&o.geometry.dispose()})}
+function rebuildCar(){const t=VSPEC[SV.cfg.carT]?SV.cfg.carT:'van';if(carParts&&carParts.type===t)return;{const gn=VSPEC[t].glb;if(gn&&CARS.ready&&!CARS.has(gn)){CARS.loadData(gn).then(()=>{if(carParts&&carParts.type===t){carParts.type='';rebuildCar();setCarColor(SV.cfg.carC)}});}}if(car){if(ch&&ch.root.parent===carParts.body)scene.add(ch.root);scene.remove(car);car.traverse(o=>{o.geometry&&o.geometry.dispose()})}
   carParts=buildVan(SV.cfg.carC,t);car=carParts.root;scene.add(car);VS=carParts.spec;M=VS.M;IZ=VS.IZ;A_=VS.A;B_=VS.B;WB=A_+B_;if(ch)placeChar()}
 
 /* ============ input ============ */
@@ -1758,7 +1762,7 @@ function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';let cu
     const fold=(id,title,keys,fn)=>{const dt=document.createElement('details');dt.className='fold';dt.open=!!FOLD[id];dt.ontoggle=()=>{FOLD[id]=dt.open};const sm=document.createElement('summary');sm.textContent=title;dt.appendChild(sm);const prev=cur;cur=dt;fn();
       const b=document.createElement('button');b.textContent='この項目をモデルのままにもどす';b.style.cssText='font-size:12px;margin:2px 0 6px';b.onclick=()=>{for(const k of keys)c[k]=AI_DEF[k];changed()};dt.appendChild(b);cur=prev;el.appendChild(dt)};
     const PAT={plain:'無地',border:'ボーダー',check:'チェック',dot:'水玉'};
-    row('服装',seg('aiOutfit',{own:'モデルの服をきせかえ',...OUTF},k=>{if(k!=='own')[c.top,c.bottom,c.ex]=OPAL[k]}));
+    row('服装',seg('aiOutfit',{own:'モデルの服をきせかえ',...OUTF_SEL},k=>{if(k!=='own')[c.top,c.bottom,c.ex]=OPAL[k]}));
     if(c.aiOutfit&&c.aiOutfit!=='own'){const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='「自分で作る」人物と同じ、仕立て済みの服を、このモデルの体型に合わせて着せています。';el.appendChild(d);
       if(c.aiOutfit==='yukata'){row('浴衣の地色',sw('top',SW.cloth));row('帯の色',sw('bottom',SW.cloth));row('柄の色',sw('ex',SW.cloth))}}
     else fold('aiCloth','服（きせかえ）',['aiTop','aiTopC','aiTopP','aiBtm','aiBtmC','aiBtmP','aiShoe','aiShoeC'],()=>{
@@ -1785,7 +1789,7 @@ function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';let cu
     fold('nose','鼻',['noseS','noseW'],()=>{sl('noseS','鼻の大きさ','小さめ','大きめ');sl('noseW','鼻の幅','細い','広い')});
     fold('mouth','口',['lipV','mouthW'],()=>{sl('lipV','唇の厚さ','薄い','ふっくら');sl('mouthW','口の大きさ','小さめ','大きめ');const d=sw('lipC',['#d0707c','#e58a8a','#c2505e','#b02a3a','#d98a6a','#b8706a','#8e3a52']);const nb=document.createElement('button');nb.textContent='なし';nb.style.cssText='font-size:12px;padding:3px 8px';if(c.lipC==='none')nb.classList.add('on');nb.onclick=()=>{c.lipC='none';changed()};d.insertBefore(nb,d.firstChild);row('唇の色',d)});
     fold('brow','眉',['browA','browH'],()=>{sl('browA','眉の角度','たれ眉','つり眉');sl('browH','眉の高さ','低め','高め')})}row('髪型',seg('hair',HAIR));row('髪の色',sw('hairC',SW.hair));row('肌の色',sw('skin',SW.skin));
-  row('服装',seg('outfit',OUTF,k=>{[c.top,c.bottom,c.ex]=OPAL[k]}));
+  row('服装',seg('outfit',OUTF_SEL,k=>{[c.top,c.bottom,c.ex]=OPAL[k]}));
   if(c.outfit==='yukata'){row('浴衣の地色',sw('top',SW.cloth));row('帯の色',sw('bottom',SW.cloth));row('柄の色',sw('ex',SW.cloth))}
   else{const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='服は、シワや柄まで作り込まれた仕立て済みの衣服です（色は固定）。';el.appendChild(d);row('小物の色（マフラー・帽子）',sw('ex',SW.cloth))}
   row('車種',seg('carT',Object.fromEntries(Object.entries(VSPEC).map(([k,v])=>[k,v.n]))));{const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75';d.textContent=VSPEC[c.carT||'van'].d+'（実在クラスの寸法を参考にした架空の車です）';el.appendChild(d)}row('車の色',sw('carC',SW.car))}
@@ -1793,7 +1797,7 @@ const FOLD={face:true};
 let rbT=0;function changed(soft){rebuildCar();setCarColor(SV.cfg.carC);if(soft){clearTimeout(rbT);rbT=setTimeout(()=>{rebuildChar()},60)}else{rebuildChar();buildCrUI()}save()}
 $('#crGo').onclick=()=>{closeCreator();toast('車の右側（運転席）に近づいて「乗る」を押そう')};
 $('#crRnd').onclick=()=>{const c=SV.cfg,pick=a=>a[Math.floor(Math.random()*a.length)];c.gender=pick(['f','m']);c.age=pick(Object.keys(AGE));c.body=pick(Object.keys(BODY));c.tou=+(AGE[c.age].t+(Math.random()-.5)*2).toFixed(1);c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100+(Math.random()-.5)*14);
-  c.hair=pick(c.gender==='m'?['short','side','buzz','bob']:Object.keys(HAIR).filter(k=>k!=='buzz'&&k!=='side'));c.eyeS=+(Math.random()*.9).toFixed(2);c.faceR=+(Math.random()*.8).toFixed(2);c.hairC=pick(SW.hair);c.skin=pick(SW.skin);c.eye=pick(SW.eye);c.exp=pick(Object.keys(EXP));c.outfit=pick(Object.keys(OUTF));[c.top,c.bottom,c.ex]=OPAL[c.outfit];if(Math.random()<.5)c.top=pick(SW.cloth);c.btm=pick(Object.keys(BTM));c.acc='none';changed()};
+  c.hair=pick(c.gender==='m'?['short','side','buzz','bob']:Object.keys(HAIR).filter(k=>k!=='buzz'&&k!=='side'));c.eyeS=+(Math.random()*.9).toFixed(2);c.faceR=+(Math.random()*.8).toFixed(2);c.hairC=pick(SW.hair);c.skin=pick(SW.skin);c.eye=pick(SW.eye);c.exp=pick(Object.keys(EXP));c.outfit=pick(Object.keys(OUTF_SEL));[c.top,c.bottom,c.ex]=OPAL[c.outfit];if(Math.random()<.5)c.top=pick(SW.cloth);c.btm=pick(Object.keys(BTM));c.acc='none';changed()};
 {const sel=document.getElementById('crGest');if(sel)sel.onchange=()=>{if(!sel.value)return;crPose=sel.value;document.querySelectorAll('#crCam [data-p]').forEach(x=>x.classList.remove('on'))}}
 document.querySelectorAll('#crCam button').forEach(b=>b.onclick=()=>{if(b.dataset.z){crZoom=+b.dataset.z;zoom=1}if(b.dataset.p){crPose=b.dataset.p;document.querySelectorAll('#crCam [data-p]').forEach(x=>x.classList.toggle('on',x===b))}});
 

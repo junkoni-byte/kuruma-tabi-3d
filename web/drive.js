@@ -213,15 +213,7 @@ function cookMenu(){const n=S.ingr||0,P=petState(),hasPet=!!pet;PL.menu({title:'
   {t:'魚の塩焼きを作る',sub:'釣った魚1匹　満腹+40 元気+15（30分）',off:S.fish<1,fn:()=>PL.useSlot('料理')&&animAct('cook','cook',5.5,'🐟 じゅうじゅう… 魚を焼いています',.5,()=>{S.fish--;S.food=Math.min(100,S.food+40);S.energy=Math.min(100,S.energy+15);S.cooked=(S.cooked||0)+1;if(hasPet){P.food=Math.min(100,P.food+25);P.bond=Math.min(100,P.bond+4)}toast('🐟 皮はパリッ、身はふっくら！'+(hasPet?'　'+P.name+'にもおすそわけ':''))})},
   {t:'やかんでお茶をいれる',sub:'元気+8（10分）',fn:()=>animAct('tea','tea',7,'🍵 いれたてのお茶を飲んでいます',.17,()=>{S.energy=Math.min(100,S.energy+8);toast('🍵 ほっとひと息')})},
   {t:'もどる',fn:insideMenu}]})}
-// 車内ラジオ：radiko の公式サイトを別のタブで開く（このページの中では、外部の音声を直接再生できないため）
-let radioOn=false,volKeep=null;
-function radioMenu(){const quiet=volKeep!=null;PL.menu({title:'📻 車内ラジオ（radiko）',ds:'radiko の公式サイトを別のタブで開きます。聴きたい放送局をえらんで再生したら、このタブに戻って旅を続けてください。ラジオは流れたままになります。',
-  html:'<div style="margin:10px 0 12px;text-align:center"><a id="rdkA" href="https://radiko.jp/" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#00a7e9;color:#fff;font-weight:700;text-decoration:none;font-size:16px">radiko を開いて聴く ↗</a><div style="font-size:11px;opacity:.7;margin-top:8px">開けないときは、ブラウザで radiko.jp を開いてください</div></div>',
-  items:[{t:quiet?'ゲームの音量をもとに戻す':'ゲームの音量を小さくする',sub:'ラジオが聴きやすいように、エンジン音などを下げます',fn:()=>{if(quiet){S.vol=volKeep;volKeep=null}else{volKeep=S.vol;S.vol=Math.min(S.vol,.15)}PL.setVol&&PL.setVol();radioMenu()}},
-    {t:'もどる',fn:()=>G.mode==='inside'?insideMenu():PL.closeMenu()}]});
-  const a=document.getElementById('rdkA');if(a)a.addEventListener('click',()=>{radioOn=true;line('📻 ラジオをつけました（radiko は別のタブで再生されます）',10)})}
 function insideMenu(){if(acting>0)return;const cur=curK,is=k=>curK===k,P=petState();PL.menu({title:'車内ですごす',ds:'車の中を移動して、料理したり、休んだりできます。',items:[
-  {t:'ラジオをつける（radiko）',sub:'公式サイトを別のタブで開いて聴く',fn:radioMenu},
   ...(cur?[{t:'立ち上がって歩く',sub:'スティック／WASD で車内を歩く',fn:()=>{PL.closeMenu();const r=G.ch.root.position;G.inFreeStart([r.x,r.z,G.ch.root.rotation.y]);G.hooks.inFree()}}]:[]),
   {t:'キッチンへ行く',sub:'料理をする・お茶をいれる',fn:()=>{go('cook');cookMenu()}},
   ...(spots().sofa?[{t:'ソファに座る',sub:'テーブルの前でくつろぐ',off:is('sofa'),fn:()=>{go('sofa');PL.closeMenu()}}]:[]),
@@ -408,7 +400,7 @@ function recUpdate(dt0){const nw=performance.now(),dt=Math.min(.5,(nw-(recLast||
   const show=recOff>6||recStuck>2.2||recHits>=3;if(show&&xRec.style.display!=='block'){xRec.style.display='block';if(recStuck>2.2||recHits>=3)toast('動けないときは「道路にもどる」を押してください')}else if(!show&&recOff===0&&recStuck===0)xRec.style.display='none'}
 const fmtD=d=>d>=1000?(d/1000).toFixed(1)+'<small>km</small>':Math.max(0,Math.round(d/10)*10)+'<small>m</small>';
 {const o2=G.hooks.update;G.hooks.update=(dt,rdt,nw)=>{o2&&o2(dt,rdt,nw);navUpdate(rdt||dt||0);try{hudUpdate(rdt||dt||0);recUpdate(dt||0)}catch(e){if(!window.__hudErr){window.__hudErr=1;console.error('hud',e)}}}}
-window.__drive={radioMenu,get lieSp(){return lieSp},PETS,petMenu,insideMenu,cookMenu,go,spots,animAct,get acting(){return acting},get curK(){return curK},get pet(){return pet},petState,ev:{mkStand,mkZone,mkOffer,radio,golden},get st(){return{stand,zone,offer,job,evLine}},nav:{get cur(){return navCur},navTarget,set job(v){job=v},set offer(v){offer=v}}};
+window.__drive={get lieSp(){return lieSp},PETS,petMenu,insideMenu,cookMenu,go,spots,animAct,get acting(){return acting},get curK(){return curK},get pet(){return pet},petState,ev:{mkStand,mkZone,mkOffer,radio,golden},get st(){return{stand,zone,offer,job,evLine}},nav:{get cur(){return navCur},navTarget,set job(v){job=v},set offer(v){offer=v}}};
 import('./extra.js').catch(e=>console.warn('extra',e));
 import('./real.js').catch(e=>console.warn('real',e));
 import('./extra.js').then(()=>import('./rooms.js')).catch(e=>console.warn('rooms',e));

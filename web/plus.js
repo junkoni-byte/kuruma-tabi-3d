@@ -4,6 +4,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const G=window.G,THREE=G.THREE;
 const {scene,cam,R,CAR,W,SV,POI,RP,RN,HW,WS,clamp,lerp,sstep,toWorld,toLocal,terrH,groundY,roadQ,sun,hemi,sunDir,MAT,std,TOUCH,K}=G;
 const $=s=>document.querySelector(s);
@@ -262,7 +263,7 @@ function grassUpdate(){const u=grass.userData.u;u.camP.value.copy(cam.position);
   const dl=clamp(sunDir.y*1.6,0,1);tmpC2.copy(sun.color).multiplyScalar(sun.intensity*(.2+.8*dl)*.55);u.lightC.value.copy(hemi.color).multiplyScalar(hemi.intensity*.75).add(tmpC2);u.fogN.value=scene.fog.near;u.fogF.value=scene.fog.far}
 
 /* ================= wind on trees / flowers ================= */
-for(const[m,amp,type] of G.SWAY){m.onBeforeCompile=sh=>{sh.uniforms.uTime=U.time;const k=type===0?'(position.y+.5)':type===1?'position.y':'(position.y+1.)*.5';
+for(const[m,amp,type] of G.SWAY){m.userData.vtx=1;m.onBeforeCompile=sh=>{sh.uniforms.uTime=U.time;const k=type===0?'(position.y+.5)':type===1?'position.y':'(position.y+1.)*.5';
   sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
 float wph=instanceMatrix[3].x*.31+instanceMatrix[3].z*.23;float wk=${k};
@@ -536,7 +537,7 @@ function catchCard(f,cm){const c=document.createElement('canvas');c.width=720;c.
 /* ===== 3Dの釣り：池のほとりで竿を振ってウキを投げ、ウキが沈んだら合わせ、糸の張りを見ながら巻いて、手に取る ===== */
 const FTEX={},FMESH={},FU={uT:{value:0},uA:{value:0}};
 function fishTex(n){if(FTEX[n])return FTEX[n];const c=document.createElement('canvas');c.width=1024;c.height=600;paintFish(c.getContext('2d'),n,40,300,786);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return FTEX[n]=t}
-function wig(m){m.onBeforeCompile=sh=>{sh.uniforms.uT=FU.uT;sh.uniforms.uA=FU.uA;sh.vertexShader='uniform float uT;uniform float uA;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fk=clamp((.45-position.x)/1.15,0.,1.);transformed.z+=sin(uT*9.-position.x*7.)*uA*fk*fk;')};m.customProgramCacheKey=()=>'fishwig';return m}
+function wig(m){m.userData.vtx=1;m.onBeforeCompile=sh=>{sh.uniforms.uT=FU.uT;sh.uniforms.uA=FU.uA;sh.vertexShader='uniform float uT;uniform float uA;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fk=clamp((.45-position.x)/1.15,0.,1.);transformed.z+=sin(uT*9.-position.x*7.)*uA*fk*fk;')};m.customProgramCacheKey=()=>'fishwig';return m}
 // 体長1.2（尾の先 -0.7 〜 口先 +0.5）の魚。+x が頭
 function fishMesh(n){if(FMESH[n])return FMESH[n];const st=FSTY[n]||FSTY['ウグイ'],tex=fishTex(n),Wc=1024,Hc=600,s=786,ox=40,oy=300,U=t=>(ox+(t+.2)*s)/Wc,V=y=>1-(oy-y*s)/Hc;
   const NL=44,NR=20,pos=[],uv=[],idx=[];
@@ -969,7 +970,7 @@ function optMenu(){const O=G.OPT,sl=(k,lab,min,max,step,fmt)=>`<div style="margi
     items:[{t:'はじめの設定にもどす',fn:()=>{Object.assign(G.OPT,{steer:1,cam:1,fov:0,left:false,follow:true,calm:false});G.optApply();optMenu()}},{t:'もどる',fn:pauseMenu}]});
   xM.querySelectorAll('input[data-k]').forEach(el=>{const k=el.dataset.k;el.oninput=el.onchange=()=>{if(el.type==='checkbox')O[k]=el.checked;else{O[k]=+el.value;const b=document.getElementById('ov_'+k);if(b)b.textContent=k==='fov'?((O[k]>0?'+':'')+O[k]+'°'):Math.round(O[k]*100)+'%'}G.optApply()}})}
 function pauseMenu(){if(!['walk','drive','inside'].includes(G.mode))return;menu({title:'メニュー',ds:`${S.day}日目・Lv.${lv()} ${TITLES[Math.min(lv()-1,4)]}`,items:[
-  {t:'旅をつづける',fn:closeMenu},{t:'📖 旅日記',sub:(S.diary||[]).length+'ページ',fn:()=>diaryMenu(0)},...(S.tripEnd?[{t:'🚐 7日間の旅の思い出',sub:'点数と、もう一度旅に出る',fn:tripEnd}]:[]),{t:'旅のしおり',fn:shiori},{t:'🎒 持ち物',fn:()=>{closeMenu();$('#bProp')&&$('#bProp').click()}},{t:'🎵 BGM',fn:()=>{closeMenu();$('#bBgm')&&$('#bBgm').click()}},{t:'🐕 ペット',fn:()=>{closeMenu();$('#bPet')&&$('#bPet').click()}},{t:'📻 ラジオ',sub:'車の中で',fn:()=>{closeMenu();$('#bRadio')&&$('#bRadio').click()}},{t:'📔 出会った人たち',fn:()=>{closeMenu();$('#bMeet')&&$('#bMeet').click()}},{t:'アルバム',sub:S.photos.length+'枚',fn:album},
+  {t:'旅をつづける',fn:closeMenu},{t:'📖 旅日記',sub:(S.diary||[]).length+'ページ',fn:()=>diaryMenu(0)},...(S.tripEnd?[{t:'🚐 7日間の旅の思い出',sub:'点数と、もう一度旅に出る',fn:tripEnd}]:[]),{t:'旅のしおり',fn:shiori},{t:'🎒 持ち物',fn:()=>{closeMenu();$('#bProp')&&$('#bProp').click()}},{t:'🎵 BGM',fn:()=>{closeMenu();$('#bBgm')&&$('#bBgm').click()}},{t:'🐕 ペット',fn:()=>{closeMenu();$('#bPet')&&$('#bPet').click()}},{t:'📔 出会った人たち',fn:()=>{closeMenu();$('#bMeet')&&$('#bMeet').click()}},{t:'アルバム',sub:S.photos.length+'枚',fn:album},
   {t:'⚙ 操作と表示の設定',sub:'ハンドル・カメラの感度、視野角、左利き用の配置',fn:optMenu},
   {t:'画質',sub:QN[S.qUser||S.quality]+(S.qUser&&S.qUser!==S.quality?'（いまは自動で「'+QN[S.quality]+'」）':''),fn:()=>{const c=S.qUser||S.quality;S.qUser=S.quality=c==='high'?'mid':c==='mid'?'low':'high';applyQuality();G.save();pauseMenu()}},
   {t:'画質の自動調整',sub:S.qAuto===false?'OFF':'ON（重いときは自動で下げる）',fn:()=>{S.qAuto=S.qAuto===false;if(S.qAuto===false&&S.qUser){S.quality=S.qUser;applyQuality()}G.save();pauseMenu()}},
@@ -1128,7 +1129,7 @@ setInterval(layTick,400);
 
 /* ================= 画面の表示をすっきりと：メッセージは画面の上にまとめ、数字の小さな窓は画面の端へ ================= */
 {const st=document.createElement('style');st.textContent=`
-#xTop{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;max-width:min(540px,50vw);width:max-content}
+#xTop{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;max-width:min(540px,50vw);width:max-content;transition:top .2s}
 #xTop>*{position:static!important;transform:none!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;max-width:100%!important}
 #xTop #toast{font-size:13px!important;padding:4px 12px!important;border-radius:12px;background:rgba(18,22,30,.82);white-space:normal}
 #xTop #toast:not(.show){display:none}
@@ -1151,6 +1152,44 @@ body.lefty #meter{left:6px!important;right:auto!important}
 function topStack(){let t=document.getElementById('xTop');if(!t){t=document.createElement('div');t.id='xTop';document.body.appendChild(t)}
   if(!document.getElementById('xEv')){const e=document.createElement('div');e.id='xEv';t.appendChild(e)}
   for(const id of['xB','xTut','toast','xEv','xNav','xHud']){const e=document.getElementById(id)||(id==='xTut'?xTut:null);if(e&&e.parentNode!==t)t.appendChild(e)}}
-xTut.id='xTut';topStack();setInterval(topStack,1500);   /* あとから作られる案内（ナビなど）も上の列へ入れる */
+xTut.id='xTut';topStack();setInterval(topStack,1500);
+/* 上のメッセージ列を、左上の状態ウィンドウ・右上のボタン・ほかのパネルと重ならない所に置く。
+   左右のあいだに十分なすき間があればそこへ、せまい時（スマホなど）は、それらの下にまとめて置く */
+function placeTop(){const t=document.getElementById('xTop');if(!t)return;const vw=innerWidth,mid=vw/2;let L=6,R=vw-6,B=0;const obs=[];
+  for(const id of['hudL','tr','xStat','xPet']){const e=document.getElementById(id);if(!e||t.contains(e))continue;const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width<2||r.height<2||s.display==='none'||s.visibility==='hidden'||r.top>innerHeight*.4||r.width>vw*.6)continue;obs.push(r)}
+  for(const r of obs){if((r.left+r.right)/2<mid)L=Math.max(L,r.right+8);else R=Math.min(R,r.left-8);B=Math.max(B,r.bottom+6)}
+  const st=t.style;if(R-L>=300){const w=Math.min(540,R-L);st.left=((L+R)/2)+'px';st.top='6px';st.maxWidth=w+'px'}
+  else{st.left=mid+'px';st.top=B+'px';st.maxWidth=Math.min(540,vw-16)+'px'}}
+setInterval(placeTop,300);addEventListener('resize',placeTop);   /* あとから作られる案内（ナビなど）も上の列へ入れる */
+
+/* ================= 動かない建物や小物をまとめて描く（描く回数を大きく減らして、軽くなめらかにする） =================
+   しばらく様子を見て、位置も見た目も変わらない部品だけを、同じ材質どうし1つの形にまとめる。動くもの・透けるもの・特別な描き方のものはそのまま */
+let mergedOnce=false;
+function staticMerge(){if(mergedOnce)return;mergedOnce=true;const sc=G.scene,skip=new Set([G.car,G.ch&&G.ch.root,sky,grass].filter(Boolean)),cand=[];
+  for(const top of sc.children){if(skip.has(top)||!top.isObject3D)continue;let bad=false;top.traverse(o=>{if(o.isSkinnedMesh||o.isBone||o.isInstancedMesh||o.isPoints||o.isLine||o.isSprite||o.isLight&&o.castShadow)bad=true});if(bad)continue;
+    top.traverse(o=>{if(!o.isMesh||Array.isArray(o.material)||!o.geometry||o.geometry.morphAttributes&&Object.keys(o.geometry.morphAttributes).length)return;const m=o.material;
+      if(m.transparent||m.userData.vtx||m.onBeforeCompile&&/begin_vertex|position/.test(m.onBeforeCompile.toString())||m.isShaderMaterial||o.hasOwnProperty('onBeforeRender'))return;
+      let v=true;for(let p=o;p;p=p.parent)if(p.visible===false)v=false;if(!v)return;cand.push({o,m:o.matrixWorld.clone(),top})}),top.userData._mc=1}
+  return cand}
+function staticMergeFinish(cand){const sc=G.scene,bySig=new Map();let removed=0;
+  // 様子を見ているあいだに動いた・消えた部品がある場所（まとまり）は、まとめない
+  const moved=new Set();for(const c of cand){c.o.updateMatrixWorld(true);let v=true;for(let p=c.o;p;p=p.parent)if(p.visible===false)v=false;if(!v||!c.o.matrixWorld.equals(c.m)||!c.o.parent)moved.add(c.top)}
+  for(const c of cand){if(moved.has(c.top))continue;const g=c.o.geometry,mt=c.o.material;if(c.o.matrixWorld.determinant()<0&&mt.side!==THREE.DoubleSide)continue;
+    const a=Object.keys(g.attributes).filter(k=>MKEEP.includes(k)).sort().map(k=>k+g.attributes[k].itemSize).join(','),key=mt.uuid+'|'+a+'|'+(g.index?1:0)+'|'+(c.o.castShadow?1:0)+(c.o.receiveShadow?1:0)+'|'+c.o.renderOrder;
+    let L=bySig.get(key);if(!L)bySig.set(key,L=[]);L.push(c)}
+  for(const L of bySig.values()){if(L.length<2)continue;const gs=[];let n=0;for(const c of L){const g=c.o.geometry.clone();g.applyMatrix4(c.o.matrixWorld);for(const k of Object.keys(g.attributes))if(!MKEEP.includes(k))g.deleteAttribute(k);gs.push(g);n+=g.attributes.position.count}
+    if(n>500000)continue;let mg=null;try{mg=mergeGeometries(gs,false)}catch(e){}for(const g of gs)g.dispose();if(!mg)continue;mg.computeBoundingSphere();
+    const m=new THREE.Mesh(mg,L[0].o.material);m.castShadow=L[0].o.castShadow;m.receiveShadow=L[0].o.receiveShadow;m.renderOrder=L[0].o.renderOrder;m.matrixAutoUpdate=false;m.name='merged';sc.add(m);
+    const grp={m,L,dead:false};MG.push(grp);
+    for(const c of L){watchVis(c.o,grp);c.o.visible=false;c.o.userData.merged=1;removed++}}
+  console.log('static merge: cand',cand.length,'moved tops',moved.size,'hid',removed,'meshes into',MG.length,'groups')}
+const MKEEP=['position','normal','uv','uv1','color','tangent'],MG=[];
+// まとめた部品の「表示/非表示」がゲームの中で切り替えられたら、そのまとまりを元に戻す
+function watchVis(o,grp){let lv=true;o.userData._lv=()=>lv;o._mv=true;Object.defineProperty(o,'visible',{configurable:true,get(){return this._mv},set(v){if(grp.dead||!this.userData.merged){this._mv=v;lv=v;return}if(v!==lv){lv=v;unmerge(grp)}}});o._mv=true}
+function unmerge(grp){if(grp.dead)return;grp.dead=true;G.scene.remove(grp.m);grp.m.geometry.dispose();for(const c of grp.L){c.o.userData.merged=0;c.o._mv=c.o.userData._lv()}}
+// 1秒ごとに、まとめた部品の親（建物のまとまり）が動いたり、消えたりしていないか確かめる
+setInterval(()=>{for(const grp of MG){if(grp.dead)continue;for(const c of grp.L){let ok=c.top.parent===G.scene;for(let p=c.o.parent;ok&&p;p=p.parent)if(p.visible===false)ok=false;if(ok&&!c.o.matrixWorld.equals(c.m))ok=false;if(!ok){unmerge(grp);break}}}},1000);
+// 旅をはじめて少したったら、まとめる（建物や小物がすべてそろってから）
+{let st=0,cand=null;setInterval(()=>{if(window.__noMerge||mergedOnce&&!cand)return;const m=G.mode;if(!['walk','drive','inside'].includes(m))return;st++;if(st===6&&!cand)cand=staticMerge();else if(st===10&&cand){staticMergeFinish(cand);cand=null}},1000)}
 window.__plus={rules,useSlot,canSlot,tripScore,tripEnd,actualWx,dlog,diaryMenu,diaryCanvas,arriveFx,showTitle,slotNext,SLOT_N,siteAt,sitePlan,forecast,WX,setWx,IA,PUMP,S,env,NPC,ANIM,shop,sleepCar,photo,fishStart,fishHit,get fishing(){return fishing},fishUpdate,fishPress,catchCard,fishStop,setHold:v=>{fishHold=v},interact,get cur(){return curIA},pauseMenu,closeMenu,newGame,cont,applyQuality,Q,fade,envUpdate,setVol,SND:G.SND,menu,banner,addXp,qCheck,statDraw,pay,sfx};
 import('./drive.js').catch(e=>console.warn('drive',e));

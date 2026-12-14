@@ -1,7 +1,10 @@
 // 実データの車モデル読み込み（Sketchfab CC BY 4.0 のモデルを変換したもの。出典は car/*.json の credit を参照）
 import * as THREE from 'three';
 const C={};
-async function loadOne(n){const j=await(await fetch('car/'+n+'.json')).json();const s=atob(await(await fetch('car/'+n+'_data.txt')).text());const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);j.buf=u.buffer;C[n]=j}
+// 形の情報（小さいjson）と、形のデータ本体（大きい）を分けて読む。車は、いま使う1台ぶんのデータだけを読む（起動を軽く）
+async function loadMeta(n){if(C[n])return;C[n]=await(await fetch('car/'+n+'.json')).json()}
+const DL={};function loadData(n){return DL[n]||(DL[n]=(async()=>{await loadMeta(n);const s=atob(await(await fetch('car/'+n+'_data.txt')).text());const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);C[n].buf=u.buffer})())}
+async function loadOne(n){await loadData(n)}
 const TL=new THREE.TextureLoader(),TX={};
 const tx=(f,srgb)=>{if(!TX[f]){const t=TL.load('car/'+f);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;TX[f]=t}return TX[f]};
 let _gt;function glowTex(){if(_gt)return _gt;const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d'),g=q.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=g;q.fillRect(0,0,64,64);_gt=new THREE.CanvasTexture(c);return _gt}
@@ -19,7 +22,7 @@ function mats(j,paint){const D=THREE.DoubleSide,S=(o)=>new THREE.MeshStandardMat
   if(t.tire)m.tire=S({map:tx(t.tire,1),roughnessMap:tx(t.tireMR),metalnessMap:tx(t.tireMR),metalness:.85,roughness:1});
   for(const k in j.matx||{}){const o={...j.matx[k]},g=o.gain;delete o.gain;if(o.map)o.map=tx(o.map,1);if(o.normalMap)o.normalMap=tx(o.normalMap);if(o.rm){o.roughnessMap=o.metalnessMap=tx(o.rm);delete o.rm}m[k]=S(o);if(g)m[k].emissive.multiplyScalar(g)}
   if(t.lights){m.brake.emissive.multiplyScalar(4);m.head.emissive.multiplyScalar(2.2)}return m}
-function build(n,paint){const j=C[n];if(!j)return null;const M=mats(j,paint),root=new THREE.Group(),grp={},out={g:root,doors:{},meta:j,mats:M};
+function build(n,paint){const j=C[n];if(!j||!j.buf)return null;const M=mats(j,paint),root=new THREE.Group(),grp={},out={g:root,doors:{},meta:j,mats:M};
   for(const p of j.parts){const gl=p.mat==='glass'||p.mat==='vglass',me=new THREE.Mesh(geo(j,p),M[p.mat]||M.bottom||M.paint);me.castShadow=!gl;me.receiveShadow=!gl;if(gl)me.renderOrder=3;
     if(p.name==='wheel'||p.name==='wheelR'){(out[p.name]||(out[p.name]=new THREE.Group())).add(me);continue}
     if(p.name==='steer'){const g=new THREE.Group();g.position.fromArray(p.pos);const r=p.rot;g.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(r[0][0],r[0][1],r[0][2],0,r[1][0],r[1][1],r[1][2],0,r[2][0],r[2][1],r[2][2],0,0,0,0,1));g.add(me);root.add(g);out.steer={g,s:me,rim:p.rim};continue}
@@ -75,4 +78,4 @@ function traffic(key,texFile){const j=C.traffic;if(!j)return null;const M=_pmm.t
   for(const p of j.parts){const[k,kind]=p.name.split(':');if(k!==key)continue;const m=kind==='glass'?M.tr_glass:kind==='optics'?opt:body,me=new THREE.Mesh(geo(j,p),m);me.castShadow=kind!=='glass';me.receiveShadow=kind!=='glass';if(kind==='glass')me.renderOrder=3;
     if(kind==='wheel'){const pv=new THREE.Group();pv.position.fromArray(p.pos);pv.add(me);g.add(pv);wh.push({pv,r:p.r})}else g.add(me)}
   return{g,wh,opt,size:j.info[key].size}}
-export const CARS={ready:false,C,prop,rigQuad,traffic,async load(names=['shvan']){try{await Promise.all(names.map(loadOne));CARS.ready=true}catch(e){console.warn('car data',e)}},build};
+export const CARS={ready:false,C,prop,rigQuad,traffic,async load(names=['shvan']){try{await Promise.all(names.map(loadOne));CARS.ready=true}catch(e){console.warn('car data',e)}},async meta(names){await Promise.all(names.map(loadMeta))},loadData,has:n=>!!(C[n]&&C[n].buf),build};
