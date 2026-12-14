@@ -6,7 +6,7 @@ src = sys.argv[1] if len(sys.argv) > 1 else '../kuruma3d'
 cdn = sys.argv[2] if len(sys.argv) > 2 else None
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web')
 shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
-for f in ['index.html','plus.js','drive.js','extra.js','real.js','rooms.js','human.js','car.js']:
+for f in ['index.html','plus.js','drive.js','extra.js','real.js','rooms.js','human.js','car.js','ai_model.js']:
     shutil.copy(os.path.join(src, f), out)
 for d in ['car','mh','tex','pet']:
     shutil.copytree(os.path.join(src, d), os.path.join(out, d))

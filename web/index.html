@@ -116,7 +116,7 @@ details.fold{margin:8px 0;padding:6px 10px;border-radius:10px;background:rgba(25
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MH} from './human.js';import {CARS} from './car.js';const CAR_FILES=['shvan','lct','van001','props','traffic'];
+import {MH} from './human.js';import {AIM} from './ai_model.js';import {CARS} from './car.js';const CAR_FILES=['shvan','lct','van001','props','traffic'];
 window.__mod=true;
 const G=window.G={hooks:{},dyn:[],lock:false,paused:false,noFuel:false};
 
@@ -163,6 +163,7 @@ LM.onProgress=(u,a,b)=>{$('#lbar').style.width=(a/b*100)+'%'};
 let loaded=false;LM.onLoad=()=>{loaded=true;finishLoad()};
 LM.onError=u=>{$('#lmsg').textContent='一部の画像が読み込めませんでした（'+u+'）'};
 LM.itemStart('mh');MH.load().then(()=>{if(typeof rebuildChar==='function'&&typeof ch!=='undefined'&&ch)rebuildChar()}).catch(e=>console.warn('mh',e)).finally(()=>LM.itemEnd('mh'));
+LM.itemStart('ai');AIM.load().then(()=>{if(typeof rebuildChar==='function'&&typeof ch!=='undefined'&&ch&&SV.cfg.model==='hi3d')rebuildChar()}).catch(e=>console.warn('ai model',e)).finally(()=>LM.itemEnd('ai'));
 LM.itemStart('car');CARS.load(CAR_FILES).then(()=>{applyCarData();applyCarData2();if(typeof carParts!=='undefined'&&carParts){carParts.type='';rebuildCar();setCarColor(SV.cfg.carC)}}).catch(e=>console.warn('car',e)).finally(()=>LM.itemEnd('car'));
 // sky
 LM.itemStart('sky');
@@ -715,7 +716,7 @@ const HATS=['knit','cap','straw','fedora','glasses'];
 const EXP={smile:'にっこり',normal:'ふつう',cool:'きりっ'};
 const SW={hair:['#1d1a1f','#3b2a20','#6b4630','#a8743f','#e2c27a','#c9c9cf','#f0a6c0','#5b7fd6','#4f9a7a'],skin:['#fde6d6','#f6d7c3','#ecc3a3','#d9a47f','#b37b57'],eye:['#3a2a22','#7a4a2a','#5a7bd0','#3f9a7a','#a050c0','#c0393b'],
   cloth:['#f3efe6','#1d1d22','#3d5a80','#24365e','#2f6f5e','#8b7d5c','#c0392b','#f2a7b5','#f4c430','#7b5cc4','#e07a5f','#ffffff'],car:['#e9e4d8','#c9ced6','#8fc1e3','#9fd8c0','#f1d28a','#c8463d','#2b2f36']};
-const CFG_DEF={faceRef:false,earP:.7,hgt:0,eyeT:'round',faceT:'model',lipC:'#d0707c',eyeA:0,cheekB:0,cheekV:0,jawW:0,chinW:0,chinH:0,faceW:0,eyeS:.5,eyeW:0,faceR:.15,noseS:-.2,noseW:-.2,lipV:.2,mouthW:0,browA:-.2,browH:0,style:'mh',carT:'van',gender:'f',age:'a20',body:'std',tou:7.2,hair:'long',hairC:'#3b2a20',skin:'#fde6d6',eye:'#3a2a22',exp:'smile',outfit:'down',btm:'pants',top:'#e9a23b',bottom:'#4a5568',ex:'#c0392b',acc:'none',carC:'#e9e4d8'};
+const CFG_DEF={model:'hi3d',faceRef:false,earP:.7,hgt:0,eyeT:'round',faceT:'model',lipC:'#d0707c',eyeA:0,cheekB:0,cheekV:0,jawW:0,chinW:0,chinH:0,faceW:0,eyeS:.5,eyeW:0,faceR:.15,noseS:-.2,noseW:-.2,lipV:.2,mouthW:0,browA:-.2,browH:0,style:'mh',carT:'van',gender:'f',age:'a20',body:'std',tou:7.2,hair:'long',hairC:'#3b2a20',skin:'#fde6d6',eye:'#3a2a22',exp:'smile',outfit:'down',btm:'pants',top:'#e9a23b',bottom:'#4a5568',ex:'#c0392b',acc:'none',carC:'#e9e4d8'};
 
 function faceTex(c,closed){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const g=cv.getContext('2d');
@@ -789,7 +790,7 @@ function patternTex(base,acc,kind){const cv=document.createElement('canvas');cv.
 let _ht;function hairTex(){if(_ht)return _ht;const cv=document.createElement('canvas');cv.width=8;cv.height=128;const g=cv.getContext('2d');g.fillStyle='#c4c4c4';g.fillRect(0,0,8,128);const gr=g.createLinearGradient(0,30,0,50);gr.addColorStop(0,'#c4c4c4');gr.addColorStop(.5,'#ffffff');gr.addColorStop(1,'#c4c4c4');g.fillStyle=gr;g.fillRect(0,30,8,20);_ht=new THREE.CanvasTexture(cv);_ht.colorSpace=THREE.SRGBColorSpace;return _ht}
 function buildChar(c){
   if(HATS.includes(c.acc))c={...c,acc:'none'};   // 以前の設定に帽子が残っていても、かぶらせない
-  if(c.style==='mh'&&MH.ready){try{return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
+  if(c.style==='mh'&&MH.ready){try{if(c.model==='hi3d'&&AIM.ready){try{return AIM.apply(MH.build({...c,gender:'f',age:'a20',faceRef:false,acc:'none'},{patternTex,shade}))}catch(e){console.error('ai model',e)}}return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
   REAL=c.style!=='anime';
   const m=c.gender==='m',ag=AGE[c.age],kid=c.age==='kid',sen=c.age==='sen',bt=BODY[c.body];
   const T=c.tou,H=ag.h[m?1:0]*(.8+.2*clamp((T-2.5)/4,0,1));
@@ -1567,6 +1568,11 @@ function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';let cu
   const seg=(key,opts,after)=>{const d=document.createElement('div');d.className='seg';for(const[k,v]of Object.entries(opts)){const b=document.createElement('button');b.textContent=typeof v==='string'?v:v.n;if(c[key]===k)b.classList.add('on');b.onclick=()=>{c[key]=k;after&&after(k);changed()};d.appendChild(b)}return d};
   const sw=(key,list)=>{const d=document.createElement('div');d.className='sw';for(const col of list){const b=document.createElement('b');b.style.background=col;if(c[key]===col)b.classList.add('on');b.onclick=()=>{c[key]=col;changed()};d.appendChild(b)}
     const ip=document.createElement('input');ip.type='color';ip.value=c[key];ip.oninput=()=>{c[key]=ip.value;changed(true)};d.appendChild(ip);return d};
+  row('人物モデル',seg('model',{hi3d:'取り込んだモデル',mh:'自分で作る'}));
+  if(c.model==='hi3d'){const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='取り込んだ3Dモデルに骨を入れて動かしています。顔・髪・服はモデルのままです。';el.appendChild(d);
+    if(!c.hgt)c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100);const h=document.createElement('div');h.innerHTML=`<input type="range" min="140" max="185" step="1" value="${c.hgt}"><div style="display:flex;justify-content:space-between;font-size:11px;opacity:.75"><span>140cm</span><span id="hgtV">${c.hgt}cm</span><span>185cm</span></div>`;
+    const ip=h.querySelector('input');ip.oninput=()=>{c.hgt=+ip.value;h.querySelector('#hgtV').textContent=c.hgt+'cm';changed(true)};row('身長',h);
+    row('車種',seg('carT',Object.fromEntries(Object.entries(VSPEC).map(([k,v])=>[k,v.n]))));row('車の色',sw('carC',SW.car));return}
   {const d=document.createElement('div');d.className='seg';const on=!!c.faceRef;for(const[k,t]of[[1,'写真の女性にする'],[0,'オフ']]){const b=document.createElement('button');b.textContent=t;if(on===!!k)b.classList.add('on');b.onclick=()=>{if(k)Object.assign(c,REF_PRESET);else c.faceRef=false;changed()};d.appendChild(b)}row('おすすめ',d)}
   row('性別',seg('gender',{f:'女性',m:'男性'},k=>{c.hgt=Math.round(AGE[c.age].h[k==='m'?1:0]*100);if(k==='m'&&['long','twin','pony','bun'].includes(c.hair))c.hair='short';if(k==='f'&&['side','buzz'].includes(c.hair))c.hair='bob'}));
   row('年齢層',seg('age',Object.fromEntries(Object.entries(AGE).map(([k,v])=>[k,v.n])),k=>{c.tou=AGE[k].t;c.hgt=Math.round(AGE[k].h[c.gender==='m'?1:0]*100);if(k==='sen'&&!['#c9c9cf','#e2c27a'].includes(c.hairC))c.hairC='#c9c9cf'}));
@@ -1611,7 +1617,7 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();let dt=M
     else st={mode:'walk',v:W.v,auto:true};
     if((mode==='walk'&&!G.boat)||mode==='creator'){st.fg=footProbe(ch,W.y,dt);st.hold=ch.hold||null;if(st.hold&&!st.gest)st.auto=false}   // 物を持っているあいだは、腕を大きく動かす自動のしぐさは休む
     animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;
-    ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');}
+    ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?1:.001);}
   G.hooks.update&&G.hooks.update(dt,rdt,now);
   camUpdate(dt);
   // リムライト：キャラクターの斜め後ろ上から弱く当て、髪の輪郭の細い毛をふわっと光らせる（影は付けない）
