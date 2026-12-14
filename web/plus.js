@@ -964,8 +964,10 @@ const IA=[];
     IA.push({x:0,z:0,r:1e9,m:'inside',t:'外に出る',fn:()=>G.exitInside(),low:true})}
   IA.push({x:0,z:0,r:1e9,m:'drive',get t(){return (S.slot||0)>=3?`車中泊する（ここ：${siteAt().n}）`:'車中泊する（朝まで眠る）'},fn:sleepCar,c:()=>Math.abs(CAR.vx)<.3&&((S.slot||0)>=3||S.energy<=15),low:true})}
 let curIA=null;
+let prevIA=null;
 function iaUpdate(){curIA=null;if(menuOpen||busy)return xP.style.display='none';const m=G.mode,fx=m==='drive'?CAR.x:W.x,fz=m==='drive'?CAR.z:W.z;let best=1e9;
-  for(const a of IA){if(a.m!==m||(a.c&&!a.c()))continue;const ap=a.pos?a.pos():null,d=Math.hypot(fx-(ap?ap[0]:a.x),fz-(ap?ap[1]:a.z));if(d<a.r){const sc=a.low?1e8:d;if(sc<best){best=sc;curIA=a}}}
+  for(const a of IA){if(a.m!==m||(a.c&&!a.c()))continue;const ap=a.pos?a.pos():null,d=Math.hypot(fx-(ap?ap[0]:a.x),fz-(ap?ap[1]:a.z));if(d<a.r*(a===prevIA?1.25:1)){const sc=a.low?1e8:d;if(sc<best){best=sc;curIA=a}}}   // いちど出たボタンは少し離れるまで消さない（境目でちらつかないように）
+  prevIA=curIA;
   if(curIA){xP.style.display='block';xP.innerHTML=(TOUCH?'':'<kbd>E</kbd>')+curIA.t+(TOUCH?'　<small>タップ</small>':'')}else xP.style.display='none'}
 function interact(){if(busy)return;if(curIA){sfx.ui();(S.did||(S.did={}))[curIA.t]=S.day;curIA.fn()}}
 

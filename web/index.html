@@ -1438,6 +1438,8 @@ const K={};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;K[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();onKey(e.code);audioInit()});
 addEventListener('keyup',e=>{K[e.code]=false});
 addEventListener('blur',()=>{for(const k in K)K[k]=false});
+// ボタンの手ごたえ：押すと少し暗くなり、対応している端末では短く振動する
+{const st=document.createElement('style');st.textContent='button{transition:filter .08s}button:active{filter:brightness(.8)}';document.head.appendChild(st);addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest('button')&&navigator.vibrate){try{navigator.vibrate(12)}catch(_){}}},{passive:true})}
 let drag=null;
 /* 指1本＝見まわす／指2本＝つまんで拡大・縮小（ピンチ） */
 const pts=new Map();let pinch=0;
@@ -1452,7 +1454,9 @@ const endDrag=e=>{pts.delete(e.pointerId);pinch=0;if(pts.size===1){const[id,q]=[
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',e=>{zoom=clamp(zoom*(1+Math.sign(e.deltaY)*.1),.35,2.6)},{passive:true});
 const joy={x:0,y:0,id:null};
-{const el=$('#joy'),kn=el.querySelector('i');const upd=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;kn.style.transform=`translate(${x*40}px,${y*40}px)`};
+{const el=$('#joy'),kn=el.querySelector('i');const upd=e=>{const r=el.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}kn.style.transform=`translate(${x*40}px,${y*40}px)`;
+    // スティックの「遊び」：中心から12%までは入力なしにして、指のわずかなぶれで動かないようにする
+    const l1=Math.min(1,l),k=l1>.12?(l1-.12)/.88/l1:0;joy.x=x*k;joy.y=y*k};
   el.addEventListener('pointerdown',e=>{joy.id=e.pointerId;el.setPointerCapture(e.pointerId);upd(e);audioInit()});el.addEventListener('pointermove',e=>{if(joy.id===e.pointerId)upd(e)});
   const end=e=>{if(joy.id===e.pointerId){joy.id=null;joy.x=joy.y=0;kn.style.transform=''}};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 const ped={gas:false,brk:false};$('#pbB').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='drive')setPB(!CAR.pb);audioInit()});
@@ -1555,7 +1559,7 @@ function carUpdate(dt){const c=CAR;
     else{if(Math.abs(c.vx)<.5)hold=true;else if(c.rev){up=clamp(-c.vx*.6,.35,1);if(c.vx>-.6){up=0;hold=true}}else{dn=clamp(c.vx*.8,.55,1);c.revT=-1}}
     if(ped.brk&&!hold){if(c.rev)up=1;else{dn=1;c.revT=-1}}}
   if(G.slowStart&&!c.rev&&c.vx>8.3)up=0;   // はじめての到着までは、時速30kmまで
-  let st=inDrive?(((K.KeyA||K.ArrowLeft)?1:0)-((K.KeyD||K.ArrowRight)?1:0)-joy.x):0;st=clamp(st,-1,1);
+  let st=inDrive?(((K.KeyA||K.ArrowLeft)?1:0)-((K.KeyD||K.ArrowRight)?1:0)-Math.sign(joy.x)*Math.pow(Math.abs(joy.x),1.6)):0;st=clamp(st,-1,1);   // スティックは中央付近をゆるやかに（少し倒したときは少しだけ切れる）
   const hb=!!c.pb;   // サイドブレーキ：かけている間は後輪をロック
   const q=roadQ(c.x,c.z);c.surf=surfAt(c.x,c.z,q);
   // 運転していないとき（降りた・メニュー中）は、ブレーキだけをかける。バックには切り替えず、止まったらそのまま停車しておく
@@ -1585,7 +1589,7 @@ function walkUpdate(dt){
   if(G.lock){f=0;s=0}
   const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
   // 移動方向を押し続ける（スティックを大きく倒し続ける）と、約1.2秒で自然に走り出す。離すと歩きに戻る
-  W.hold=(l>.6&&!G.lock)?(W.hold||0)+dt:0;W.autoRun=W.hold>1.2;
+  W.hold=(l>.85&&!G.lock)?(W.hold||0)+dt:0;W.autoRun=W.hold>.6;   // しっかり倒して0.6秒で走り出す（軽く倒しているあいだは歩きのまま）
   const run=!!(K.ShiftLeft||K.ShiftRight)||W.run||W.autoRun;const p=ch.p;
   const ws=1.55*(p.kid?.9:p.sen?.8:1)*clamp(p.H/1.62,.7,1.1),rs=4.3*(p.sen?.6:1)*clamp(p.H/1.62,.7,1.1);
   const tv=Math.min(1,l)*(run?rs:ws)*(G.walkK||1);W.v=lerp(W.v,tv,1-Math.exp(-dt*(tv>W.v?6:9)));

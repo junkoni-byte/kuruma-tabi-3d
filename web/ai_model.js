@@ -81,7 +81,7 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
       if(l<.3*mag[j/3]||!l){if(N0){nr[i*3]=N0.getX(i);nr[i*3+1]=N0.getY(i);nr[i*3+2]=N0.getZ(i)}else nr[i*3+1]=1;continue}
       nr[i*3]=acc[j]/l;nr[i*3+1]=acc[j+1]/l;nr[i*3+2]=acc[j+2]/l}
     geo.setAttribute('normal',new THREE.BufferAttribute(nr,3));this.weld=id;this.weldN=m}
-  mat.metalnessMap=null;mat.roughnessMap=null;mat.metalness=0;mat.roughness=.86;   // つやの画像も使わず、肌や布らしい落ち着いた質感にそろえる（面がぎらっと白く光るのを防ぐ）
+  mat.metalnessMap=null;mat.roughnessMap=null;mat.metalness=0;mat.roughness=.76;   // つやの画像も使わず、肌や布らしい落ち着いた質感にそろえる（面がぎらっと白く光るのを防ぐ）
   mat.normalMap=null;   // 元データの凹凸用の画像（法線マップ）は、テクスチャの継ぎ目に沿って縫い目のような筋が出るので使わない
   mat.side=THREE.DoubleSide;mat.shadowSide=THREE.BackSide;   /* 自分の影で髪がギザギザに黒くならないように */
   this.geo=geo;this.mat=mat;this.rig=rig;this.ready=true})();return this._p};
