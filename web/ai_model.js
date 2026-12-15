@@ -42,6 +42,7 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
               if(L<Lf*.92)k=Math.max(k,.9)}   /* 顔の横：暗い塗りを持ち上げる（陰影は少しだけ残す） */
             else{w=y<.80?.8:Math.max(0,.8*(1-(y-.80)/.03));k=1+.6*(L/Lb-1)}   /* 首〜体：色味を顔に寄せる */
             if(w<=0)continue;for(let c=0;c<3;c++){const t=Math.min(255,fm[c]*k);D[j+c]=D[j+c]+(t-D[j+c])*w}}
+          this._nkCtx={fm,Lf,LU};   // 髪の束の判定（形を整えたあと）で使う。首の横〜あごの下の髪色の所は、首の後ろに垂れている髪なので肌にはぬり直さない
           g.putImageData(this.base,0,0);if(mat.map){mat.map.image=cv;mat.map.needsUpdate=true}this.skinMatch={fm,bm}}}}}catch(e){console.warn('hi3d maps',e)}
   // 目のまわりの画素を調べておく（まばたき用）。顔の正中線を基準に、左右の目それぞれのだ円の中
   if(this.reg&&rig.face&&rig.eyes){const F=rig.face,[Mx,My]=F.M,[Rx,Ry]=F.R,[Ux,Uy]=F.U,E=rig.eyes,ea=Math.hypot(E[0][0]-E[1][0],E[0][1]-E[1][1])/2,Rg=this.reg.data,Pp=this.pos.data,NN=this.reg.width*this.reg.height,eye=[],ring=[[],[]],HW=.0138,HH=.0082;
@@ -136,6 +137,28 @@ AIM.load=function(){if(this._p)return this._p;this._p=(async()=>{
       for(let i=0;i<N;i++){const j=idn[i];if(!fz[j])continue;const sg=G[j*3]*nr[i*3]+G[j*3+1]*nr[i*3+1]+G[j*3+2]*nr[i*3+2]<0?-1:1;nr[i*3]=G[j*3]*sg;nr[i*3+1]=G[j*3+1]*sg;nr[i*3+2]=G[j*3+2]*sg}}
     geo.setAttribute('normal',new THREE.BufferAttribute(nr,3));this.weld=id;this.weldN=m}
   if(this.weld&&!window.__noRef)for(let lv=0;lv<2;lv++)this.refineFace(geo);   // 顔の面を細かく分けて丸める（あごやほおの輪郭が角ばって見えないように）
+  /* 髪の束を形で見分ける：髪の束は薄いリボンなので、面から内側へ少し進むとすぐ裏の面に当たる（首や頭は中が詰まっていて数cm進む）。
+     首の横〜後ろで、薄い面の画素を「髪の束」とし、①髪の束に肌の色で塗られた画素は髪の色にして髪として扱う、
+     ②髪の束の明るい所が、肌の色を変えたときに肌と同じ色に変わらないようにする */
+  if(this.reg&&this._nkCtx&&this.baseCv){const Rg=this.reg.data,Pd=this.pos.data,RW=this.reg.width,RH=this.reg.height,NN=RW*RH,D=this.base.data,{Lf,LU}=this._nkCtx;
+    const Pa=geo.attributes.position.array,ix=geo.index.array,U=geo.attributes.uv.array,NT=ix.length/3,cs=.012,grid=new Map(),key=(i,j,k)=>i+','+j+','+k;
+    const inR=(y,z)=>y>.55&&y<.95&&(z<.035||y<.80);
+    for(let t=0;t<NT;t++){let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;for(let k=0;k<3;k++){const v=ix[t*3+k]*3;x0=Math.min(x0,Pa[v]);x1=Math.max(x1,Pa[v]);y0=Math.min(y0,Pa[v+1]);y1=Math.max(y1,Pa[v+1]);z0=Math.min(z0,Pa[v+2]);z1=Math.max(z1,Pa[v+2])}
+      if(y1<.52||y0>.98)continue;for(let i=Math.floor(x0/cs);i<=Math.floor(x1/cs);i++)for(let j=Math.floor(y0/cs);j<=Math.floor(y1/cs);j++)for(let k=Math.floor(z0/cs);k<=Math.floor(z1/cs);k++){const q=key(i,j,k);let L=grid.get(q);if(!L)grid.set(q,L=[]);L.push(t)}}
+    const va=new THREE.Vector3(),vb=new THREE.Vector3(),vc=new THREE.Vector3(),o=new THREE.Vector3(),d=new THREE.Vector3(),n=new THREE.Vector3(),p=new THREE.Vector3(),hit=new THREE.Vector3(),ray=new THREE.Ray(),TH=.02;
+    const cv=document.createElement('canvas');cv.width=RW;cv.height=RH;const g=cv.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.strokeStyle='#fff';g.lineWidth=1.5;let nThin=0;
+    for(let t=0;t<NT;t++){va.fromArray(Pa,ix[t*3]*3);vb.fromArray(Pa,ix[t*3+1]*3);vc.fromArray(Pa,ix[t*3+2]*3);o.copy(va).add(vb).add(vc).multiplyScalar(1/3);if(!inR(o.y,o.z))continue;
+      n.subVectors(vb,va).cross(d.subVectors(vc,va));if(n.lengthSq()<1e-16)continue;d.copy(n).normalize().negate();ray.set(o,d);const seen=new Set();let thin=false;
+      for(let st=0;st<=TH&&!thin;st+=cs*.5){p.copy(o).addScaledVector(d,st);const L=grid.get(key(Math.floor(p.x/cs),Math.floor(p.y/cs),Math.floor(p.z/cs)));if(!L)continue;
+        for(const u of L){if(u===t||seen.has(u))continue;seen.add(u);va.fromArray(Pa,ix[u*3]*3);vb.fromArray(Pa,ix[u*3+1]*3);vc.fromArray(Pa,ix[u*3+2]*3);if(ray.intersectTriangle(va,vb,vc,false,hit)){const dd=hit.distanceTo(o);if(dd>2e-4&&dd<TH){thin=true;break}}}}
+      if(!thin)continue;nThin++;g.beginPath();for(let k=0;k<3;k++){const v=ix[t*3+k];const X=U[v*2]*RW,Y=U[v*2+1]*RH;k?g.lineTo(X,Y):g.moveTo(X,Y)}g.closePath();g.fill();g.stroke()}
+    const SD=g.getImageData(0,0,RW,RH).data,stm=new Uint8Array(NN);let hm=[0,0,0],hn=0;
+    for(let i=0;i<NN;i++){const j=i*4;if(SD[j]<128||!Pd[j+2])continue;const y=Rg[j+2]/255,z=Pd[j+1]/255*.6-.3;if(!inR(y,z))continue;const cl=Rg[j]>>5;
+      if(cl===2){stm[i]=1;const L=LU(j);if(L>25&&L<150){hm[0]+=D[j];hm[1]+=D[j+1];hm[2]+=D[j+2];hn++}}else if((cl===1||cl===0)&&y<.845&&z<.035)stm[i]=2}
+    if(hn>50){hm=hm.map(v=>v/hn);
+      for(let i=0;i<NN;i++)if(stm[i]===2){const j=i*4,f=Math.max(.65,Math.min(1.35,LU(j)/Lf));for(let c=0;c<3;c++)D[j+c]=Math.min(255,hm[c]*f)}}   // 髪の束の上の肌色 → 髪の色
+    this.strandMask=stm;this.thinTri=nThin;
+    this.baseCv.getContext('2d').putImageData(this.base,0,0);if(mat.map){mat.map.image=this.baseCv;mat.map.needsUpdate=true}}
   mat.metalnessMap=null;mat.roughnessMap=null;mat.metalness=0;mat.roughness=.76;   // つやの画像も使わず、肌や布らしい落ち着いた質感にそろえる（面がぎらっと白く光るのを防ぐ）
   mat.normalMap=null;   // 元データの凹凸用の画像（法線マップ）は、テクスチャの継ぎ目に沿って縫い目のような筋が出るので使わない
   mat.side=THREE.DoubleSide;mat.shadowSide=THREE.BackSide;   /* 自分の影で髪がギザギザに黒くならないように */
@@ -211,7 +234,7 @@ AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Objec
       g2.putImageData(im,0,0);m.userData.closed=mkTx(c2)}
     return m};
   if(keys.every(same)&&!c.aiBare){if(!this.mat0)this.mat0=this.baseCv?mkMat(this.baseCv):this.mat;return this.mat0}
-  const B=this.base.data,R=this.reg.data,P=this.pos.data,N=this.base.width*this.base.height,out=new ImageData(this.base.width,this.base.height),O=out.data,JT=this.rig.joints;
+  const STM=this.strandMask,B=this.base.data,R=this.reg.data,P=this.pos.data,N=this.base.width*this.base.height,out=new ImageData(this.base.width,this.base.height),O=out.data,JT=this.rig.joints;
   const tc=hex(o.aiTopC),bc=hex(o.aiBtmC),sc=hex(o.aiShoeC),hc=hex(o.aiHairC),sk=hex(o.aiSkin),lc=hex(o.aiLip),ih=hue(hex(o.aiIris))[0];
   const LUM=a=>.3*a[0]+.59*a[1]+.11*a[2],Lr={1:LUM(MEAN.skin),2:LUM(MEAN.hair),3:LUM(MEAN.top),4:LUM(MEAN.shorts),5:60,6:LUM(MEAN.lip),0:LUM(MEAN.skin)};
   // 体の軸のまわりの位置（柄を体に巻き付けるため）。腕・脚は骨の線、胴体は体の中心線のまわり
@@ -221,11 +244,10 @@ AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Objec
     if(kind==='check'){const a=Math.floor(y/.02)%2,b=Math.floor(u/.02)%2;return a&&b?col.map(x=>x*.55):a||b?col.map(x=>x*.8+30):col.map(x=>x+(255-x)*.15)}
     if(kind==='dot'){const cu=u/.03,cy=y/.03,du=cu-Math.round(cu),dy=cy-Math.round(cy);return du*du+dy*dy<.07?col.map(x=>x+(255-x)*.85):col}return col};
   for(let i=0;i<N;i++){const j=i*4,cl0=R[j]>>5;let bo=R[j]&31;const t=R[j+1]/255,y=R[j+2]/255,x=P[j]/255*.6-.3,z=P[j+1]/255*.6-.3;
-    let cl=cl0;let r=B[j],g=B[j+1],b=B[j+2];const L=.3*r+.59*g+.11*b;
+    let cl=cl0;if(STM&&STM[i])cl=2;let r=B[j],g=B[j+1],b=B[j+2];const L=.3*r+.59*g+.11*b;
     /* 顔のふち（おでこ・あご・ほお）で「髪」と判定されていても、明るく色のうすい肌色の画素は肌として残す（髪の色を変えた時に顔が欠けて見えないように）。hw=髪らしさ */
     let hw=1;if(cl===2&&y>.55&&L>70){const M=Math.max(r,g,b),sat=(M-Math.min(r,g,b))/M;hw=Math.min(1,Math.max(0,(sat-.27)/.12));if(L<95)hw=Math.max(hw,(95-L)/25)}
-    /* 首すじ・生えぎわの、明るく肌に近い色味（青みの割合が高い）の画素は、髪ではなく肌として扱う。髪の色は暗く赤みが強いので見分けられる */
-    if(cl===2&&hw>0&&L>100&&r>0){const br=b/r,gr=g/r,sl=Math.min(1,Math.max(0,(br-.38)/.12))*Math.min(1,Math.max(0,(gr-.58)/.1))*Math.min(1,(L-100)/25);hw=Math.min(hw,1-sl)}
+    if(STM&&STM[i])hw=1;   // 形で見分けた髪の束は、いつも髪として扱う
     // 1. もとの部分の色を変える
     if(cl===1||cl===0){if(!same('aiSkin')){r*=sk[0]/DISP.skin[0];g*=sk[1]/DISP.skin[1];b*=sk[2]/DISP.skin[2]}}
     else if(cl===2){/* 髪と判定された所でも肌色の部分（顔のふち・首など）は、肌の色を変えたとき顔や体と同じ色に変える */const r0=r,g0=g,b0=b;let rs=r,gs=g,bs=b;if(!same('aiSkin')&&hw<1){rs=r*sk[0]/DISP.skin[0];gs=g*sk[1]/DISP.skin[1];bs=b*sk[2]/DISP.skin[2]}
@@ -482,8 +504,12 @@ AIM.apply=function(ch,c={}){
   const skel=new THREE.Skeleton(bones);ch.root.add(sm);sm.bind(skel);
   const mhw=c.aiOutfit&&c.aiOutfit!=='own';if(mhw)this.wear(ch,sm,ge,s);
   // 頭のしん：顔の面と髪のあいだのすき間から、頭の中（面の裏側）が見えないよう、内側を肌色の丸い形で埋める（頭の骨について動く）
-  if(this.rig.skull){const K=this.rig.skull,NT=K.nt,NP=K.np,c=K.c,pos=[],col=[],idx=[],sk=hex(c.aiSkin||AI_DEF.aiSkin),tk=[sk[0]/DISP.skin[0],sk[1]/DISP.skin[1],sk[2]/DISP.skin[2]];
-    for(let i=0;i<NT;i++){const t=Math.PI*i/(NT-1);for(let j=0;j<NP;j++){const p=2*Math.PI*j/NP,r=K.r[i*NP+j];pos.push((c[0]+r*Math.sin(t)*Math.sin(p))*s,(c[1]+r*Math.cos(t))*s,(c[2]+r*Math.sin(t)*Math.cos(p))*s);const q=(i*NP+j)*3;col.push(...[0,1,2].map(k=>Math.pow(Math.min(255,K.col[q+k]*tk[k])/255,2.2)))}}
+  if(this.rig.skull){const K=this.rig.skull,NT=K.nt,NP=K.np,cc=K.c,pos=[],col=[],idx=[],sk=hex(c.aiSkin||AI_DEF.aiSkin),tk=[sk[0]/DISP.skin[0],sk[1]/DISP.skin[1],sk[2]/DISP.skin[2]];
+    /* 頭の内側をふさぐ形の色：すき間から見えても目立たないよう、明るい所は顔の肌と同じ色味（肌の色を変えたらその色）、暗い所は髪の色（髪の色を変えたらその色）にする */
+    const fm=this.skinMatch?this.skinMatch.fm:MEAN.skin,Lf=.3*fm[0]+.59*fm[1]+.11*fm[2],hcs=c.aiHairC&&c.aiHairC!==AI_DEF.aiHairC?hex(c.aiHairC):null,Lh=.3*MEAN.hair[0]+.59*MEAN.hair[1]+.11*MEAN.hair[2],LD=.3*DISP.hair[0]+.59*DISP.hair[1]+.11*DISP.hair[2];
+    const skc=q=>{const r0=K.col[q],g0=K.col[q+1],b0=K.col[q+2],L=.3*r0+.59*g0+.11*b0,hw=Math.min(1,Math.max(0,(118-L)/28)),f=Math.min(1.05,L/Lf);
+      return[0,1,2].map(k=>{const sC=fm[k]*f*tk[k],hC=hcs?hcs[k]*Math.min(1.6,L/Lh)*Lh/LD*1.8:[r0,g0,b0][k];return Math.min(255,sC*(1-hw)+hC*hw)})};
+    for(let i=0;i<NT;i++){const t=Math.PI*i/(NT-1);for(let j=0;j<NP;j++){const p=2*Math.PI*j/NP,r=K.r[i*NP+j];pos.push((cc[0]+r*Math.sin(t)*Math.sin(p))*s,(cc[1]+r*Math.cos(t))*s,(cc[2]+r*Math.sin(t)*Math.cos(p))*s);const q=(i*NP+j)*3;col.push(...skc(q).map(v=>Math.pow(v/255,2.2)))}}
     for(let i=0;i<NT-1;i++)for(let j=0;j<NP;j++){const a=i*NP+j,b=i*NP+(j+1)%NP,d=(i+1)*NP+j,e=(i+1)*NP+(j+1)%NP;idx.push(a,d,b,b,d,e)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
     const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0}));ch.root.updateMatrixWorld(true);m.applyMatrix4(hb.matrixWorld.clone().invert().multiply(ch.root.matrixWorld));hb.add(m);ch.aiSkull=m}
