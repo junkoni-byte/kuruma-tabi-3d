@@ -223,15 +223,21 @@ AIM.texFor=function(c){if(!this.base||!this.reg)return this.mat;const keys=Objec
   for(let i=0;i<N;i++){const j=i*4,cl0=R[j]>>5;let bo=R[j]&31;const t=R[j+1]/255,y=R[j+2]/255,x=P[j]/255*.6-.3,z=P[j+1]/255*.6-.3;
     let cl=cl0;let r=B[j],g=B[j+1],b=B[j+2];const L=.3*r+.59*g+.11*b;
     /* 顔のふち（おでこ・あご・ほお）で「髪」と判定されていても、明るく色のうすい肌色の画素は肌として残す（髪の色を変えた時に顔が欠けて見えないように）。hw=髪らしさ */
-    let hw=1;if(cl===2&&y>.72&&L>70){const M=Math.max(r,g,b),sat=(M-Math.min(r,g,b))/M;hw=Math.min(1,Math.max(0,(sat-.27)/.12));if(L<95)hw=Math.max(hw,(95-L)/25)}
+    let hw=1;if(cl===2&&y>.55&&L>70){const M=Math.max(r,g,b),sat=(M-Math.min(r,g,b))/M;hw=Math.min(1,Math.max(0,(sat-.27)/.12));if(L<95)hw=Math.max(hw,(95-L)/25)}
+    /* 首すじ・生えぎわの、明るく肌に近い色味（青みの割合が高い）の画素は、髪ではなく肌として扱う。髪の色は暗く赤みが強いので見分けられる */
+    if(cl===2&&hw>0&&L>100&&r>0){const br=b/r,gr=g/r,sl=Math.min(1,Math.max(0,(br-.38)/.12))*Math.min(1,Math.max(0,(gr-.58)/.1))*Math.min(1,(L-100)/25);hw=Math.min(hw,1-sl)}
     // 1. もとの部分の色を変える
     if(cl===1||cl===0){if(!same('aiSkin')){r*=sk[0]/DISP.skin[0];g*=sk[1]/DISP.skin[1];b*=sk[2]/DISP.skin[2]}}
-    else if(cl===2){if(!same('aiHairC')){const k=Math.min(1.6,L/Lr[2])*Lr[2]/LUM(DISP.hair)*1.8;r+=(hc[0]*k-r)*hw;g+=(hc[1]*k-g)*hw;b+=(hc[2]*k-b)*hw}}
+    else if(cl===2){/* 髪と判定された所でも肌色の部分（顔のふち・首など）は、肌の色を変えたとき顔や体と同じ色に変える */const r0=r,g0=g,b0=b;let rs=r,gs=g,bs=b;if(!same('aiSkin')&&hw<1){rs=r*sk[0]/DISP.skin[0];gs=g*sk[1]/DISP.skin[1];bs=b*sk[2]/DISP.skin[2]}
+      let rh=r0,gh=g0,bh=b0;if(!same('aiHairC')){const k=Math.min(1.6,L/Lr[2])*Lr[2]/LUM(DISP.hair)*1.8;rh=hc[0]*k;gh=hc[1]*k;bh=hc[2]*k}
+      r=rs+(rh-rs)*hw;g=gs+(gh-gs)*hw;b=bs+(bh-bs)*hw}
     else if(c.aiBare&&(cl===3||cl===4||(cl===2&&bo!==2&&bo!==3&&y<.8&&L<60))){const k=Math.max(.9,Math.min(1.02,.96+.12*(L/Lr[cl===2?3:cl]-1)));r=MEAN.skin[0]*sk[0]/DISP.skin[0]*k;g=MEAN.skin[1]*sk[1]/DISP.skin[1]*k;b=MEAN.skin[2]*sk[2]/DISP.skin[2]*k}   /* まわりの肌と同じ色味にそろえる */
     else if(cl===3){if(o.aiTop==='orig'&&!same('aiTopC')){const k=Math.min(2.2,.35+L/Lr[3]*.65);r=tc[0]*k;g=tc[1]*k;b=tc[2]*k}}
     else if(cl===4){if(o.aiBtm==='orig'&&!same('aiBtmC')){const k=Math.min(2,L/Lr[4]);r=bc[0]*k;g=bc[1]*k;b=bc[2]*k}}
     else if(cl===5){if(!same('aiIris')){const[h0,s0,v0]=hue([r,g,b]);if(s0>.15)[r,g,b]=hsv2(ih,s0,v0)}}
-    else if(cl===6){if(!same('aiLip')){r*=lc[0]/DISP.lip[0];g*=lc[1]/DISP.lip[1];b*=lc[2]/DISP.lip[2]}}
+    else if(cl===6){if(!same('aiLip')){r*=lc[0]/DISP.lip[0];g*=lc[1]/DISP.lip[1];b*=lc[2]/DISP.lip[2]}
+      /* 肌の色を変えたときは、唇も肌の色味に半分ほど寄せる（顔の中で唇だけ元の色で浮かないように） */
+      if(!same('aiSkin')){for(let q=0;q<3;q++){const f=sk[q]/DISP.skin[q];const m=.4+.6*f;if(q===0)r*=m;else if(q===1)g*=m;else b*=m}}}
     // 2. 服を重ねて描く（髪・瞳・唇の上には描かない）
     // 髪と判定された所でも、胴体・腕・脚の上のごく暗い所は「髪のすき間から見える服」として服の色をぬる（黒い元の服が残って見えないように）
     const dk=cl===2&&(L<34&&y<.80||(y<.70&&L<62||y<.75&&(bo===1||(bo>=4&&bo<=10))))&&y>.3;if(dk&&(bo===2||bo===3))bo=1;

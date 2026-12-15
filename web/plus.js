@@ -1129,7 +1129,7 @@ setInterval(layTick,400);
 
 /* ================= 画面の表示をすっきりと：メッセージは画面の上にまとめ、数字の小さな窓は画面の端へ ================= */
 {const st=document.createElement('style');st.textContent=`
-#xTop{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;max-width:min(540px,50vw);width:max-content;transition:top .2s}
+#xTop{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;max-width:min(540px,50vw);width:max-content;transition:top .2s,left .25s,opacity .25s}
 #xTop>*{position:static!important;transform:none!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;max-width:100%!important}
 #xTop #toast{font-size:13px!important;padding:4px 12px!important;border-radius:12px;background:rgba(18,22,30,.82);white-space:normal}
 #xTop #toast:not(.show){display:none}
@@ -1155,12 +1155,61 @@ function topStack(){let t=document.getElementById('xTop');if(!t){t=document.crea
 xTut.id='xTut';topStack();setInterval(topStack,1500);
 /* 上のメッセージ列を、左上の状態ウィンドウ・右上のボタン・ほかのパネルと重ならない所に置く。
    左右のあいだに十分なすき間があればそこへ、せまい時（スマホなど）は、それらの下にまとめて置く */
-function placeTop(){const t=document.getElementById('xTop');if(!t)return;const vw=innerWidth,mid=vw/2;let L=6,R=vw-6,B=0;const obs=[];
-  for(const id of['hudL','tr','xStat','xPet']){const e=document.getElementById(id);if(!e||t.contains(e))continue;const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width<2||r.height<2||s.display==='none'||s.visibility==='hidden'||r.top>innerHeight*.4||r.width>vw*.6)continue;obs.push(r)}
+function placeTop(){const t=document.getElementById('xTop');if(!t)return;const vw=innerWidth,vh=innerHeight,mid=vw/2;let L=6,R=vw-6,B=0;const obs=[];
+  for(const id of['hudL','tr','xStat','xPet']){const e=document.getElementById(id);if(!e||t.contains(e))continue;const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width<2||r.height<2||s.display==='none'||s.visibility==='hidden'||r.top>innerHeight*.4||r.width>vw*.6&&r.height>innerHeight*.5)continue;obs.push(r)}
   for(const r of obs){if((r.left+r.right)/2<mid)L=Math.max(L,r.right+8);else R=Math.min(R,r.left-8);B=Math.max(B,r.bottom+6)}
-  const st=t.style;if(R-L>=300){const w=Math.min(540,R-L);st.left=((L+R)/2)+'px';st.top='6px';st.maxWidth=w+'px'}
-  else{st.left=mid+'px';st.top=B+'px';st.maxWidth=Math.min(540,vw-16)+'px'}}
-setInterval(placeTop,300);addEventListener('resize',placeTop);   /* あとから作られる案内（ナビなど）も上の列へ入れる */
+  const st=t.style,cands=[];
+  if(R-L>=300)cands.push([(L+R)/2,6,Math.min(540,R-L)]);
+  cands.push([mid,B,Math.min(540,vw-16)]);
+  // キャラクターと重なるときは、キャラクターの左右のあいている側へ（幅をせまくして）置く
+  const cr=window.__avdOff?null:charRect();
+  if(cr)for(const[a,b]of[[6,cr.left-10],[cr.right+10,vw-6]]){if(b-a<170)continue;let tp=6;for(const r of obs)if(r.left<b&&r.right>a)tp=Math.max(tp,r.bottom+6);cands.push([(a+b)/2,tp,Math.min(540,b-a)])}
+  const put=c=>{st.maxWidth=c[2]+'px';const w=t.offsetWidth,h=t.offsetHeight;return{left:c[0]-w/2,right:c[0]+w/2,top:c[1],bottom:c[1]+h,h}};   // 幅だけ変えて大きさを測る（位置は最後に1回だけ動かす）
+  let pick=null,fb=null;
+  if(cr){const order=AVD.topI!=null&&AVD.topI<cands.length?[AVD.topI,...cands.keys()]:[...cands.keys()];
+    for(const i of order){const q=put(cands[i]);if(q.h<2){pick=i;break}if(q.bottom<vh-4&&!ovl(q,cr,6)){pick=i;break}
+      const ov=Math.max(0,Math.min(q.right,cr.right)-Math.max(q.left,cr.left))*Math.max(0,Math.min(q.bottom,cr.bottom)-Math.max(q.top,cr.top));if(!fb||ov<fb.ov)fb={i,ov}}}
+  const i=pick!=null?pick:fb?fb.i:0;AVD.topI=cr?i:null;AVD.topR=put(cands[i]);st.left=cands[i][0]+'px';st.top=cands[i][1]+'px';
+  // どこにも置けないときだけ、少し透かして下のキャラクターが見えるようにする
+  st.opacity=pick==null&&fb&&fb.ov>0?'.55':''}
+addEventListener('resize',placeTop);   /* あとから作られる案内（ナビなど）も上の列へ入れる */
+
+/* ================= メッセージが自分のキャラクターに重ならないようにする =================
+   キャラクターの画面上の範囲（頭〜足、両手）を求め、案内やお知らせがそこに重なるときは、
+   上の列（お知らせ・ナビ・チュートリアル）はキャラクターの横へ、下の案内（E キーの操作や乗車のヒント）は
+   上・下・左右のうち一番少ない移動ですむ、ほかの表示ともぶつからない場所へ、すっとずらす */
+const AVD={ids:['xP','hint'],hud:['hudL','tr','mini','joy','runB','pbB'],v:null,topI:null,topR:null};
+function charRect(){const ch=G.ch,cam=G.cam,mode=G.mode;if(!ch||!cam||!ch.J||!ch.J.head||!(mode==='walk'||mode==='inside')||document.body.classList.contains('cine'))return null;
+  if(ch.root&&!ch.root.visible)return null;const V=AVD.v||(AVD.v=new THREE.Vector3()),cp=cam.getWorldPosition(new THREE.Vector3()),J=ch.J;
+  if(cp.distanceTo(J.head.getWorldPosition(V))<.55)return null;   // 一人称のときは本人が映らない
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,n=0;const W=innerWidth,H=innerHeight;
+  for(const[j,up]of[[J.head,.2],[J.head,0],[J.hips,0],[J.wrL,0],[J.wrR,0],[J.toL,-.04],[J.toR,-.04],[J.anL,0],[J.anR,0],[J.shL,0],[J.shR,0]]){if(!j)continue;j.getWorldPosition(V);V.y+=up;V.project(cam);if(V.z>1||V.z<-1)continue;
+    const x=(V.x+1)/2*W,y=(1-V.y)/2*H;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);n++}
+  if(n<3)return null;const pw=Math.max(10,(x1-x0)*.18);x0-=pw;x1+=pw;y0-=8;y1+=8+(y1-y0)*.05;
+  if(x1<0||x0>W||y1<0||y0>H)return null;return{left:x0,right:x1,top:y0,bottom:y1}}
+const ovl=(a,b,m=0)=>a.left<b.right+m&&a.right>b.left-m&&a.top<b.bottom+m&&a.bottom>b.top-m;
+function avoidChar(){if(window.__avdOff)return;const cr=charRect(),W=innerWidth,H=innerHeight,placed=[];
+  if(AVD.topR&&AVD.topR.h>1)placed.push(AVD.topR);
+  const hud=[];for(const id of AVD.hud){const e=document.getElementById(id);if(!e)continue;const r=e.getBoundingClientRect();if(r.width<2||r.height<2||r.width>W*.6&&r.height>H*.5||getComputedStyle(e).display==='none')continue;hud.push(r)}
+  for(const id of AVD.ids){const e=document.getElementById(id);if(!e)continue;const s=e.style;
+    if(!s.transition.includes('translate'))s.transition=(s.transition?s.transition+',':'')+'translate .25s ease-out';
+    const cur=e._avd||[0,0],r0=e.getBoundingClientRect(),cs=getComputedStyle(e);
+    if(!cr||r0.width<2||cs.display==='none'){if(cur[0]||cur[1]){e._avd=[0,0];s.translate=''}continue}
+    // 移動前の（本来の）位置。すべっている途中でも、いま実際にずれている量を差し引く
+    const tv=(cs.translate&&cs.translate!=='none'?cs.translate.split(' ').map(parseFloat):[0,0]);const ax=tv[0]||0,ay=tv[1]||0;
+    const r={left:r0.left-ax,right:r0.right-ax,top:r0.top-ay,bottom:r0.bottom-ay};
+    const bad=q=>q.left<6||q.right>W-6||q.top<4||q.bottom>H-4||hud.some(o=>ovl(q,o,4))||placed.some(o=>ovl(q,o,4));
+    let mv=[0,0];
+    if(ovl(r,cr,6)){const c=[[0,cr.bottom+10-r.top,1],[0,cr.top-10-r.bottom,1.05],[cr.right+12-r.left,0,1.25],[cr.left-12-r.right,0,1.25]];
+      // ずらしてもほかの表示とぶつかるなら、少しずつ先へ
+      let best=null;for(const[dx,dy,wt]of c){for(let k=0;k<5;k++){const ex=k*24*Math.sign(dx),ey=k*24*Math.sign(dy),q={left:r.left+dx+ex,right:r.right+dx+ex,top:r.top+dy+ey,bottom:r.bottom+dy+ey};
+          if(bad(q))continue;const cost=(Math.abs(dx+ex)+Math.abs(dy+ey))*wt;if(!best||cost<best.c)best={c:cost,m:[dx+ex,dy+ey]};break}}
+      if(best)mv=best.m}
+    // 小さなゆれで行ったり来たりしないよう、ほとんど同じなら今のまま
+    if(Math.abs(mv[0]-cur[0])<6&&Math.abs(mv[1]-cur[1])<6)mv=cur;
+    if(mv[0]!==cur[0]||mv[1]!==cur[1]){e._avd=mv;s.translate=(mv[0]||mv[1])?Math.round(mv[0])+'px '+Math.round(mv[1])+'px':''}
+    placed.push({left:r.left+mv[0],right:r.right+mv[0],top:r.top+mv[1],bottom:r.bottom+mv[1]})}}
+setInterval(()=>{placeTop();avoidChar()},150);window.__avoidChar=avoidChar;window.__charRect=charRect;
 
 /* ================= 動かない建物や小物をまとめて描く（描く回数を大きく減らして、軽くなめらかにする） =================
    しばらく様子を見て、位置も見た目も変わらない部品だけを、同じ材質どうし1つの形にまとめる。動くもの・透けるもの・特別な描き方のものはそのまま */
@@ -1181,12 +1230,44 @@ function staticMergeFinish(cand){const sc=G.scene,bySig=new Map();let removed=0;
     if(n>500000)continue;let mg=null;try{mg=mergeGeometries(gs,false)}catch(e){}for(const g of gs)g.dispose();if(!mg)continue;mg.computeBoundingSphere();
     const m=new THREE.Mesh(mg,L[0].o.material);m.castShadow=L[0].o.castShadow;m.receiveShadow=L[0].o.receiveShadow;m.renderOrder=L[0].o.renderOrder;m.matrixAutoUpdate=false;m.name='merged';sc.add(m);
     const grp={m,L,dead:false};MG.push(grp);
-    for(const c of L){watchVis(c.o,grp);c.o.visible=false;c.o.userData.merged=1;removed++}}
+    for(const c of L){c.o.userData.grp=grp;watchVis(c.o,grp);c.o.visible=false;c.o.userData.merged=1;removed++}}
   console.log('static merge: cand',cand.length,'moved tops',moved.size,'hid',removed,'meshes into',MG.length,'groups')}
 const MKEEP=['position','normal','uv','uv1','color','tangent'],MG=[];
 // まとめた部品の「表示/非表示」がゲームの中で切り替えられたら、そのまとまりを元に戻す
 function watchVis(o,grp){let lv=true;o.userData._lv=()=>lv;o._mv=true;Object.defineProperty(o,'visible',{configurable:true,get(){return this._mv},set(v){if(grp.dead||!this.userData.merged){this._mv=v;lv=v;return}if(v!==lv){lv=v;unmerge(grp)}}});o._mv=true}
 function unmerge(grp){if(grp.dead)return;grp.dead=true;G.scene.remove(grp.m);grp.m.geometry.dispose();for(const c of grp.L){c.o.userData.merged=0;c.o._mv=c.o.userData._lv()}}
+/* ================= 自分の人物が物のかげに隠れたら、さえぎっている物を半透明にする =================
+   歩いているときと車内にいるとき、カメラから人物の頭・胸・腰へ見通しの線を引き、間にある物だけを少しずつ透かす。
+   見通しがもどったら、少しずつ元の見た目にもどす。まとめて描いている建物にかかったら、そのまとまりを元にもどしてから透かす */
+window.__OCC=null;const OCC={list:[],t:0,fade:new Map(),rc:new THREE.Raycaster(),hit:new Set(),v:new THREE.Vector3(),d:new THREE.Vector3(),last:0};
+function occList(){const sc=G.scene,ch=G.ch,out=[];if(!sc)return out;
+  const skip=new Set([sky,grass].filter(Boolean));
+  const walk=(o,vis)=>{if(skip.has(o)||(ch&&o===ch.root))return;vis=vis&&o.visible;
+    if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&o.geometry&&o.name!=='merged'&&(vis||(o.userData.merged&&o.userData.grp&&!o.userData.grp.dead))){
+      const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const sc_=o.matrixWorld.getMaxScaleOnAxis();if(g.boundingSphere&&g.boundingSphere.radius*sc_<25&&!(o.material&&o.material.isShaderMaterial&&!o.userData.occOk))out.push(o)}
+    if(!vis&&!o.isMesh&&o.children.length&&!o.userData.merged){/* 見えないまとまりの中でも、まとめて描いている部品は調べる */}
+    for(const c of o.children)walk(c,vis||!!c.userData.merged)};
+  walk(sc,true);return out}
+// 断面ビューなどで描かずに切り取っている所に当たったものは、さえぎっていないとみなす
+function occClipped(h){const o=h.object,ms=Array.isArray(o.material)?o.material:[o.material];const m=Array.isArray(o.material)&&h.face?o.material[h.face.materialIndex]:ms[0];const cps=(m&&m.clippingPlanes||[]).concat(G.R&&G.R.clippingPlanes||[]);for(const P of cps)if(P.distanceToPoint(h.point)<0)return true;return false}
+function occMat(m,a){const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;if(m.customProgramCacheKey)c.customProgramCacheKey=m.customProgramCacheKey;c.transparent=true;c.opacity=(m.opacity??1)*a;c.depthWrite=false;c.userData={...m.userData,occBase:m.opacity??1};return c}
+function occStep(dt){const mode=G.mode,ch=G.ch,cam=G.cam;const on=!window.__noOcc&&ch&&cam&&(mode==='walk'||mode==='inside')&&!document.body.classList.contains('cine');
+  OCC.hit.clear();
+  if(on){const now=performance.now();if(now-OCC.last>700){OCC.list=occList();OCC.last=now}
+    const J=ch.J,pts=[J.head,J.spine,J.hips].filter(Boolean),cp=cam.getWorldPosition(new THREE.Vector3());
+    const hd=J.head.getWorldPosition(OCC.v);if(cp.distanceTo(hd)>.55){   // 一人称（カメラが頭の中）のときは何もしない
+      for(const j of pts){j.getWorldPosition(OCC.v);OCC.d.subVectors(OCC.v,cp);const L=OCC.d.length();if(L<.6)continue;OCC.d.divideScalar(L);
+        OCC.rc.set(cp,OCC.d);OCC.rc.near=.05;OCC.rc.far=L-.22;const hs=OCC.rc.intersectObjects(OCC.list,false);for(const h of hs){if(occClipped(h))continue;OCC.hit.add(h.object)}}}}
+  // まとめて描いている部品にかかったら、そのまとまりを元の部品にもどす（次の確認から、部品ごとに透かす）
+  for(const o of OCC.hit)if(o.userData.merged&&o.userData.grp&&!o.userData.grp.dead){unmerge(o.userData.grp);OCC.last=0}
+  for(const o of OCC.hit)if(!o.userData.merged&&!OCC.fade.has(o)&&o.material){const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>!m||m.isShaderMaterial))continue;
+    OCC.fade.set(o,{orig:o.material,a:1,mats:null})}
+  const k=1-Math.exp(-dt*9);
+  for(const[o,f]of OCC.fade){const want=OCC.hit.has(o)?.07:1;f.a+=(want-f.a)*k;if(Math.abs(f.a-want)<.01)f.a=want;
+    if(f.a>=1){if(f.mats){o.material=f.orig;for(const m of f.mats)m.dispose()}OCC.fade.delete(o);continue}
+    if(!f.mats){const ms=Array.isArray(f.orig)?f.orig:[f.orig];f.mats=ms.map(m=>occMat(m,f.a));o.material=Array.isArray(f.orig)?f.mats:f.mats[0]}
+    for(const m of f.mats)m.opacity=m.userData.occBase*f.a}}
+window.__OCC=OCC;{let tp=performance.now();const loop=()=>{const n=performance.now(),dt=Math.min(.1,(n-tp)/1000);tp=n;try{occStep(dt)}catch(e){console.warn('occ',e)}requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 // 1秒ごとに、まとめた部品の親（建物のまとまり）が動いたり、消えたりしていないか確かめる
 setInterval(()=>{for(const grp of MG){if(grp.dead)continue;for(const c of grp.L){let ok=c.top.parent===G.scene;for(let p=c.o.parent;ok&&p;p=p.parent)if(p.visible===false)ok=false;if(ok&&!c.o.matrixWorld.equals(c.m))ok=false;if(!ok){unmerge(grp);break}}}},1000);
 // 旅をはじめて少したったら、まとめる（建物や小物がすべてそろってから）
