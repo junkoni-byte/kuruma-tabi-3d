@@ -801,7 +801,7 @@ function patternTex(base,acc,kind){const cv=document.createElement('canvas');cv.
 let _ht;function hairTex(){if(_ht)return _ht;const cv=document.createElement('canvas');cv.width=8;cv.height=128;const g=cv.getContext('2d');g.fillStyle='#c4c4c4';g.fillRect(0,0,8,128);const gr=g.createLinearGradient(0,30,0,50);gr.addColorStop(0,'#c4c4c4');gr.addColorStop(.5,'#ffffff');gr.addColorStop(1,'#c4c4c4');g.fillStyle=gr;g.fillRect(0,30,8,20);_ht=new THREE.CanvasTexture(cv);_ht.colorSpace=THREE.SRGBColorSpace;return _ht}
 function buildChar(c){
   if(HATS.includes(c.acc))c={...c,acc:'none'};   // 以前の設定に帽子が残っていても、かぶらせない
-  if(c.style==='mh'&&MH.ready){try{if(c.model==='hi3d'&&AIM.ready){try{const ow=c.aiOutfit&&c.aiOutfit!=='own';return AIM.apply(MH.build({...c,gender:'f',age:'a20',faceRef:false,acc:'none',outfit:ow?c.aiOutfit:'casual'},{patternTex,shade}),{...AI_DEF,...c})}catch(e){console.error('ai model',e)}}return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
+  if(c.style==='mh'&&MH.ready){try{if(c.model==='hi3d'&&AIM.ready){try{const ow=c.aiOutfit&&c.aiOutfit!=='own';return AIM.apply(MH.build({...c,gender:'f',age:'a20',faceRef:false,acc:'none',outfit:ow?c.aiOutfit:'casual'},{patternTex,shade,rigOnly:!ow}),{...AI_DEF,...c})}catch(e){console.error('ai model',e)}}return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
   REAL=c.style!=='anime';
   const m=c.gender==='m',ag=AGE[c.age],kid=c.age==='kid',sen=c.age==='sen',bt=BODY[c.body];
   const T=c.tou,H=ag.h[m?1:0]*(.8+.2*clamp((T-2.5)/4,0,1));
@@ -1443,7 +1443,7 @@ let ch=null,zoom=1,crPose='idle',crZoom=1;
 
 const PCK=roadAt(0.03,1,28);{const[a,b]=toWorld(4,4,PCK.yaw);CAR.x=PCK.x+a;CAR.z=PCK.z+b;CAR.yaw=PCK.yaw;CAR.y=terrH(CAR.x,CAR.z)}
 
-function rebuildChar(){const old=ch;ch=buildChar(SV.cfg);if(old){old.skel&&old.skel.dispose();old.root.parent&&old.root.parent.remove(old.root);old.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+function rebuildChar(){const old=ch;ch=buildChar(SV.cfg);if(old){old.skel?.dispose();if(old.ai)AIM.dispose(old);old.root.parent&&old.root.parent.remove(old.root);old.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   placeChar();}
 let inSpot=null;   // 車内での居場所：{p:[x,y,z],yaw,pose:'sit'|'lie'|'stand',cam:[x,y,z]}
 function setInSpot(o){inSpot=o;if(ch){ch._ffK=null;ch.crouchT=0}if(mode==='inside'){if(inView!=='cut'){look.yaw=o&&o.look!=null?o.look:0;look.pitch=o&&o.pitch!=null?o.pitch:0}placeChar()}}
@@ -1794,7 +1794,7 @@ function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';let cu
   else{const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='服は、シワや柄まで作り込まれた仕立て済みの衣服です（色は固定）。';el.appendChild(d);row('小物の色（マフラー・帽子）',sw('ex',SW.cloth))}
   row('車種',seg('carT',Object.fromEntries(Object.entries(VSPEC).map(([k,v])=>[k,v.n]))));{const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75';d.textContent=VSPEC[c.carT||'van'].d+'（実在クラスの寸法を参考にした架空の車です）';el.appendChild(d)}row('車の色',sw('carC',SW.car))}
 const FOLD={face:true};
-let rbT=0;function changed(soft){rebuildCar();setCarColor(SV.cfg.carC);if(soft){clearTimeout(rbT);rbT=setTimeout(()=>{rebuildChar()},60)}else{rebuildChar();buildCrUI()}save()}
+let rbT=0;function changed(soft){clearTimeout(rbT);rebuildCar();setCarColor(SV.cfg.carC);if(soft){rbT=setTimeout(()=>{rebuildChar()},60)}else{rebuildChar();buildCrUI()}save()}
 $('#crGo').onclick=()=>{closeCreator();toast('車の右側（運転席）に近づいて「乗る」を押そう')};
 $('#crRnd').onclick=()=>{const c=SV.cfg,pick=a=>a[Math.floor(Math.random()*a.length)];c.gender=pick(['f','m']);c.age=pick(Object.keys(AGE));c.body=pick(Object.keys(BODY));c.tou=+(AGE[c.age].t+(Math.random()-.5)*2).toFixed(1);c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100+(Math.random()-.5)*14);
   c.hair=pick(c.gender==='m'?['short','side','buzz','bob']:Object.keys(HAIR).filter(k=>k!=='buzz'&&k!=='side'));c.eyeS=+(Math.random()*.9).toFixed(2);c.faceR=+(Math.random()*.8).toFixed(2);c.hairC=pick(SW.hair);c.skin=pick(SW.skin);c.eye=pick(SW.eye);c.exp=pick(Object.keys(EXP));c.outfit=pick(Object.keys(OUTF_SEL));[c.top,c.bottom,c.ex]=OPAL[c.outfit];if(Math.random()<.5)c.top=pick(SW.cloth);c.btm=pick(Object.keys(BTM));c.acc='none';changed()};
@@ -1802,10 +1802,11 @@ $('#crRnd').onclick=()=>{const c=SV.cfg,pick=a=>a[Math.floor(Math.random()*a.len
 document.querySelectorAll('#crCam button').forEach(b=>b.onclick=()=>{if(b.dataset.z){crZoom=+b.dataset.z;zoom=1}if(b.dataset.p){crPose=b.dataset.p;document.querySelectorAll('#crCam [data-p]').forEach(x=>x.classList.toggle('on',x===b))}});
 
 /* ============ main loop ============ */
+let nextMap=0,nextDial=0;
 let last=performance.now(),poiT=0,area='',fps=0,frames=0,fpsT=0;
-function tick(){requestAnimationFrame(tick);const now=performance.now();let dt=Math.min(.05,(now-last)/1000);last=now;const rdt=dt;if(G.paused)dt=0;
-  frames++;fpsT+=dt;if(fpsT>1){fps=frames/fpsT;frames=0;fpsT=0;window.__fps=fps}
-  if(mode==='drive'||Math.abs(CAR.vx)>0)carUpdate(dt);else carUpdate(dt);
+function tick(){requestAnimationFrame(tick);const now=performance.now();const elapsed=(now-last)/1000;let dt=Math.min(.05,elapsed);last=now;const rdt=dt;if(G.paused)dt=0;
+  frames++;fpsT+=elapsed;if(fpsT>1){fps=frames/fpsT;frames=0;fpsT=0;window.__fps=fps}
+  carUpdate(dt);
   if(mode==='walk')walkUpdate(dt);
   if(ch){let st;
     if(mode==='inside')inFreeUpdate(rdt||dt);else if(ch.crouchT)ch.crouchT=0;
@@ -1835,8 +1836,14 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();let dt=M
       if(nd<near.r+4&&!SV.stamps.includes(near.id)){SV.stamps.push(near.id);save();G.hooks.stamp&&G.hooks.stamp(near);toast('📍 '+near.name+' のスタンプをゲット！（'+SV.stamps.length+'/'+POI.length+'）');if(SV.stamps.length===POI.length)setTimeout(()=>toast('🎉 全スタンプ制覇！ 丘のまちマスター！'),3000)}
       $('#stampc').textContent='スタンプ '+SV.stamps.length+'/'+POI.length;
       const h=$('#hint');if(mode==='walk'){const[dx,dz]=doorPoint();const dd=Math.min(Math.hypot(W.x-dx,W.z-dz),Math.hypot(W.x-CAR.x,W.z-CAR.z)-.3);h.classList.toggle('hide',dd>3.2);h.textContent=TOUCH?'右上の「乗る」で乗車':'F キーで車に乗る'}else h.classList.add('hide')}
-    if(!$('#mini').classList.contains('hide')||(mode==='drive'&&dView!=='chase')){drawMini();if(mode==='drive'&&dView!=='chase')carParts.nvT.needsUpdate=true}
-    if(mode==='drive'&&dView!=='chase')drawSpeedo()}
+    // 小さな地図と車内の計器は、描画フレームごとの転送を避ける。
+    const dash=mode==='drive'&&dView!=='chase';
+    if(now>=nextMap&&(dash||!$('#mini').classList.contains('hide'))){
+      drawMini();nextMap=now+100;
+      if(dash)carParts.nvT.needsUpdate=true;
+    }
+    if(dash&&now>=nextDial){drawSpeedo();nextDial=now+1000/30}
+  }
   if(toastT>0){toastT-=dt;if(toastT<=0)$('#toast').classList.remove('show')}
   engineSound();
   if(G.hooks.render)G.hooks.render(rdt);else R.render(scene,cam)}

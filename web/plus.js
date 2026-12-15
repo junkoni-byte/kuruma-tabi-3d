@@ -89,7 +89,11 @@ const QN={low:'軽い',mid:'標準',high:'きれい'};
 let grass=null;
 function applyQuality(){const q=S.quality;const pr=q==='low'?1:Math.min(devicePixelRatio,q==='mid'?1.5:2);R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight);
   const sm=q==='high'?2048:1024;if(sun.shadow.mapSize.x!==sm){sun.shadow.mapSize.set(sm,sm);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
-  if(q==='low'){if(composer){composer.dispose&&composer.dispose();composer=null}}else{if(composer){composer.dispose&&composer.dispose()}mkComposer();if(composer){composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight)}}
+  if(composer){
+    for(const pass of composer.passes)pass.dispose?.();
+    composer.dispose();composer=null;
+  }
+  if(q!=='low'){mkComposer();if(composer){composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight)}}
   if(grass)grass.geometry.instanceCount=q==='low'?14000:q==='mid'?40000:80000}
 addEventListener('resize',()=>{if(composer)composer.setSize(innerWidth,innerHeight)});
 // 画質の自動調整：重くて1秒に28コマを下回る状態が3秒続いたら画質を1段下げる。軽くなって55コマ以上が10秒続いたら、
@@ -1041,7 +1045,7 @@ G.hooks.key=c=>{
 G.hooks.stamp=p=>{addXp(30);sfx.ok();qCheck()};
 
 /* ================= main update ================= */
-let prevMode='',acc=0,lapAcc=0,lastIdx=-1,warn={},uiT=0,saveT=0,stepN=0,lowT=0,hitPrev=0;
+let prevMode='',acc=0,lapAcc=0,lastIdx=-1,warn={},uiT=0,saveT=0,stepN=0,hitPrev=0;
 G.hooks.update=(dt,rdt,now)=>{
   U.time.value+=rdt;const m=G.mode,playing=m==='walk'||m==='drive'||m==='inside';
   if(m!==prevMode){if(playing&&(prevMode==='creator'||prevMode==='title')){document.body.classList.add('play');if(!S.started){S.started=true;S.time=9;banner('旅のはじまり','右上の「旅のしおり」を目安に、丘のまちをめぐろう');G.save()}statDraw();qDraw()}
@@ -1063,8 +1067,8 @@ G.hooks.update=(dt,rdt,now)=>{
     if(bT<=0&&bQ.length){const[t,s]=bQ.shift();xB.innerHTML=`<b>${t}</b><span>${s}</span>`;xB.classList.add('show');bT=3.6}}
   if(bT>0){bT-=rdt;if(bT<=0)xB.classList.remove('show')}
   saveT+=rdt;if(saveT>6&&playing){saveT=0;saveNow()}
-  // auto quality fallback
-  if(playing&&window.__fps&&window.__fps<(TOUCH?24:17)&&S.quality!=='low'){lowT+=rdt;if(lowT>(TOUCH?4:6)){lowT=0;S.quality=S.quality==='high'?'mid':'low';applyQuality();G.toast('動きが重いので画質を「'+QN[S.quality]+'」にしました（メニューで変更できます）')}}else lowT=0};
+  // 画質の変更は自動調整の設定を尊重する autoQ に一本化。
+};
 // ガス欠の救済
 const _rest=rest;G.hooks.timeBtn=()=>{if(S.fuel<=0){S.fuel=12;G.toast('ロードサービスが燃料を少し分けてくれた')}_rest()};
 /* 軽量化：影の描き直しを、標準は2コマに1回・軽いは3コマに1回にする（きれい は毎コマ） */

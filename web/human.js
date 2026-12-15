@@ -7,7 +7,21 @@ MH.load=async function(){const[j,b,lt]=await Promise.all([fetch('mh/mh.json').th
 const TA={float32:Float32Array,uint16:Uint16Array,uint8:Uint8Array,int16:Int16Array,uint32:Uint32Array};
 const arr=n=>{const a=M_.arr[n];return new TA[a[2]](BIN,a[0],a[1])};
 const loader=new THREE.TextureLoader();
-function tex(name,lin){if(!TEX[name]){const t=loader.load('mh/'+name);if(!lin)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;TEX[name]=t}return TEX[name]}
+function tex(name,lin){
+  if(!TEX[name]){
+    const t=loader.load('mh/'+name);
+    if(!lin)t.colorSpace=THREE.SRGBColorSpace;
+    // 着替え直後に画像が届くまで、真っ黒な服や不正な法線を表示しない。
+    if(name.startsWith('c_')&&!t.image){
+      const tile=document.createElement('canvas');tile.width=tile.height=1;
+      const ctx=tile.getContext('2d');
+      ctx.fillStyle=lin?'#8080ff':'#a4a7ae';ctx.fillRect(0,0,1,1);
+      t.image=tile;t.needsUpdate=true;
+    }
+    t.anisotropy=4;TEX[name]=t;
+  }
+  return TEX[name];
+}
 // 仕立て済みの衣服（シワの法線マップ付き）：服装 → [服, 靴]
 const GARM={f:{ref:['c_fcas1','c_shoe5'],casual:['c_fcas1','c_shoe5'],dress:['c_fcas2','c_shoe5'],suit:['c_feleg','c_shoe4'],uniform:['c_feleg','c_shoe1'],jersey:['c_fsport','c_shoe6'],outdoor:['c_mcas5','c_shoe2'],down:['c_mcas5','c_shoe2']},
   m:{ref:['c_mcas4','c_shoe5'],casual:['c_mcas4','c_shoe5'],dress:['c_mcas6','c_shoe5'],suit:['c_meleg','c_shoe4'],uniform:['c_meleg','c_shoe1'],jersey:['c_mcas2','c_shoe6'],outdoor:['c_mcas5','c_shoe2'],down:['c_mcas5','c_shoe2']}};
@@ -278,6 +292,15 @@ MH.build=function(c,opt){
       const b3=new THREE.Bone();b3.position.set(0,-l2,0);b2.add(b3);J[c_+S]=b3;
       if(a==='th'){b3.quaternion.copy(qd.clone().multiply(q1).invert())}
       dims[a+S]=[l1,l2]}}
+  // 取り込みモデルの標準服では、手の持ち方と関節だけを再利用する。
+  // 仕立て済みの服は体の表面も使って調整するため、通常の生成を続ける。
+  if(opt.rigOnly){
+    J.hc=new THREE.Group();J.head.add(J.hc);
+    for(const side of ['L','R'])for(const part of ['fg','fq','tb','to'])J[part+side]=new THREE.Object3D();
+    J.tails=[];J.headM={material:{}};J.faceO=J.faceC=null;
+    return {root,J,c,gripB:GRIP,p:{H:Ht,kid,sen,m},ph:0,t:0,blink:2,closed:false,
+      look:0,lookT:0,lookTarget:0,amp:0};
+  }
   // 肩まわりの頂点の結び付けをなだらかに：腕を上げたとき、肩の丸み（三角筋）や袖が胴体に取り残されず、腕といっしょに動くように
   {const bix=n=>BN.indexOf(n),SP=bix('spine');for(const S of['L','R']){const B=bix('sh'+S),p0=JP['sh'+S],d1=JP['el'+S].clone().sub(p0),L=d1.length();d1.normalize();
     const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},r=new THREE.Vector3();
