@@ -40,19 +40,10 @@ let _wr=null;function wrinkleTex(){if(_wr)return _wr;const S=256,cv=document.cre
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=(h[y*S+(x+1)%S]-h[y*S+(x+S-1)%S])*2.2,dy=(h[((y+1)%S)*S+x]-h[((y+S-1)%S)*S+x])*2.2,l=Math.hypot(dx,dy,1),i=(y*S+x)*4;im.data[i]=(-dx/l*.5+.5)*255;im.data[i+1]=(-dy/l*.5+.5)*255;im.data[i+2]=(1/l*.5+.5)*255;im.data[i+3]=255}
   g.putImageData(im,0,0);_wr=new THREE.CanvasTexture(cv);_wr.wrapS=_wr.wrapT=THREE.RepeatWrapping;_wr.repeat.set(3,3);return _wr}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
-const HAIRMAP={short:['short04','short02'],bob:['bob01','short01'],long:['long01','long01'],pony:['ponytail01','ponytail01'],twin:['braid01','braid01'],bun:['bob02','bob02'],side:['short01','short01'],buzz:['short03','short03']};
+// 髪型は3つ：前髪ありのミディアム（ボブ）、前髪の長いショート、前髪ありのロング。[女性, 男性, 前髪を借りる髪型, 前髪の下端（目の高さからの距離）, 毛先を詰める割合（ミディアム）]
+const HAIRMAP={bob:['long01','short01','bob02',.5,.3],short:['short03','short03'],long:['long01','long01','bob02',.15]};
 const AGEH={kid:[1.22,1.25],teen:[1.56,1.66],a20:[1.59,1.72],mid:[1.58,1.71],sen:[1.53,1.65]};
 function eyeFile(hex){const c=new THREE.Color(hex),h={};c.getHSL(h);if(h.s<.18)return'grey';const d=h.h*360;if(d<50||d>330)return h.l<.3?'brown':'brownlight';if(d<170)return'green';if(d<215)return'lightblue';return'blue'}
-
-// 参考写真（正面・横）から測った顔の目印。単位は「瞳の間隔の半分」。[頂点番号, 左右u, 目からの下がりd, z種別(1=鼻根からの前後), z値]
-const REFP={HT:.0292,EAR:2.45,SUB:5072,dSUB:1.55,MEN:747,dMEN:3.41,NAS:132,zNAS:.1,R:4,LAM:1e-6,NKW:.6,NECKW:1.3,LIPW:.4,SEAMC:.06,SEAMR2:.16,MCORN:.74,LIPR:.2,LCURL:.55,ROLLA:.085,ROLLR:.24,ROLLB:.0,JAWB:.18,CROW:1,UNDE:.9,NLF:1,NLX:.5,LSM:.35,LTW:{'mouth-scale-horiz-decr':1.3,'mouth-lowerlip-volume-incr':1.5,'mouth-upperlip-volume-incr':1.7,'mouth-upperlip-height-incr':.4,'chin-height-incr':.18,'chin-prominent-incr':.3,'mouth-lowerlip-width-incr':1.5,'mouth-lowerlip-ext-down':.6,'mouth-lowerlip-middle-up':-.2,'mouth-lowerlip-height-incr':0},LIPS:.15,LLB:.035,LLF:.04,SEAMR:.12,SEAMY:.8,SEAMZ:.05,MFULL:.06,CAV:.3,TOP:3.3,BACK:5.45,CT:[[1.58,1.95],[1.73,1.9],[1.88,1.85],[2.03,1.79],[2.18,1.72],[2.34,1.64],[2.49,1.55],[2.64,1.44],[2.8,1.3],[2.95,1.14],[3.1,.92],[3.22,.74],[3.33,.52]],LM:[
-  [132,0,null,0,.1],[220,0,null,1,.11],[134,0,null,1,.12],[131,0,null,1,.27],[164,0,null,1,.45],[291,0,null,1,.58],[5054,0,1.2,1,.65],[5072,0,1.6,1,.15],[362,0,1.9,1,.2],[466,0,1.94,1,.2],[474,0,2.12,1,.05],[523,0,2.12,1,.045],[495,0,2.34,1,.12],[492,0,2.48,1,.08],[491,0,2.72,1,0],[5162,0,3.0,1,.12],[5225,0,3.22,1,.14],[747,0,3.41,1,.0],
-  [7276,null,2.106,1,.03],[7264,null,2.106,1,.02],[11961,null,2.08,1,-.07],[7265,null,2.08,1,-.08],[7270,null,2.045,1,-.25],[7197,null,2.045,1,-.26],
-  [7449,null,3.39,0,.17],[7619,null,3.31,0,.1],[7689,null,3.22,0,.04],[11760,.6,1.24,0,-.05],[11750,.54,1.38,0,-.05],[7128,.87,1.97,1,-.6],
-  [6841,.695,-.045,0,0],[6838,.853,-.10,0,0],[13352,1.023,-.145,0,0],[6784,1.196,-.12,0,0],[13358,1.302,-.08,0,0],[6793,1.447,.01,0,0],
-  [6886,.51,.146,0,0],[13365,.53,.2,0,0],[11717,.69,.185,0,0],[7763,.791,.165,0,0],[7762,.885,.158,0,0],[7761,1.013,.15,0,0],[7760,1.173,.15,0,0],[13373,1.277,.12,0,0]]};
-// 写真の女性モードの基準のスライダー値（index.html の REF_PRESET と同じ）。ここからの変化分をスライダーで足す
-const REF_SL={faceT:'egg',eyeT:'almond',exp:'normal',eyeS:.3,faceR:.3,noseS:-.25,noseW:-.05,lipV:.7,mouthW:0,eyeA:0,cheekB:0,cheekH:0,earP:.7,cheekV:.2,chinW:.1,chinH:0,jawW:0,faceW:0};
 // 髪の表面用の小さなタイル模様（全キャラクター共通・256px）：毛束ごとのツヤのムラ（0.35〜0.65の縦筋）と、縦の細かい凹凸
 let _hr=null,_hn=null;
 function hairRough(){if(_hr)return _hr;const W=256,H=64,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');let sd=5;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
@@ -73,17 +64,17 @@ MH.build=function(c,opt){
     const t=arr('T_'+name);for(let i=0;i<dst.length;i++)dst[i]+=t[i]*k};
   for(const[a,wa]of ages){for(const[b,wb]of bodies)add(P,`u-${g}-${a}-${b}`,wa*wb);add(P,`asian-${g}-${a}`,wa)}
   // 顔の形と表情のモーフ（スライダーの値から）。写真の女性モードでは、写真に合わせた後にスライダーの変化分だけ足す
-  const faceMorph=(dst,cc)=>{const E={smile:[.24,.28,.1,.12],normal:[.1,.18,.06,.05],cool:[0,0,0,0]}[cc.exp]||[.1,.18,.06,.05];
+  const faceMorph=(dst,cc)=>{const E={smile:[.24,.28,.1,.12],grin:[.24,.28,.1,.12],normal:[.1,.18,.06,.05],cool:[0,0,0,0]}[cc.exp]||[.1,.18,.06,.05];
     if(has('chinback'))add(dst,'chinback',.5);
-    if(cc.exp==='smile'&&has('mopen')&&!cc.faceRef){add(dst,'mopen',.018);add(dst,'mpart',.55);add(dst,'melev',.42);add(dst,'smile',.3)}else if(cc.exp==='smile'&&cc.faceRef&&has('smile')){add(dst,'smile',.17);if(has('melev'))add(dst,'melev',.06)}
+    if(cc.exp==='grin'&&has('mopen')){add(dst,'mopen',.018);add(dst,'mpart',.55);add(dst,'melev',.42);add(dst,'smile',.3)}else if(cc.exp==='smile'&&has('smile')){add(dst,'smile',.2);if(has('melev'))add(dst,'melev',.1)}else if(false){add(dst,'smile',.17);if(has('melev'))add(dst,'melev',.06)}
     {const ET={round:[['eyeh2P',.42],['eyeh13P',.18]],almond:[['eyeh2P',.35],['eyeangP',.3],['epiOut',.3]],long:[['eyeh2N',.45],['epiOut',.5]],deep:[['eyefoldU',.8],['eyeh2P',.15]],std:[]}[cc.eyeT||'round']||[];for(const[n,w]of ET)if(has(n))add(dst,n,w)}
-    if(has('browup')){add(dst,'smile',E[0]);add(dst,'browup',E[1]);add(dst,'browin',E[2]);add(dst,'slit',E[3])}else if(cc.exp==='smile')add(dst,'smile',.45);
+    if(has('browup')){add(dst,'smile',E[0]);add(dst,'browup',E[1]);add(dst,'browin',E[2]);add(dst,'slit',E[3])}else if(cc.exp==='smile'||cc.exp==='grin')add(dst,'smile',.45);
     if(has('eyebig')){const es=cc.eyeS==null?.5:cc.eyeS,fr=cc.faceR==null?.4:cc.faceR;if(es>0)add(dst,'eyebig',es*1.4);else add(dst,'eyesmall',-es);if(fr>0){add(dst,'round',fr);add(dst,'cheek',fr*.6)}else add(dst,'sharp',-fr)}
     {const mod=(v,pos,neg,k=1)=>{v=v||0;if(v>0&&has(pos))add(dst,pos,v*k);else if(v<0&&has(neg))add(dst,neg,-v*k)};mod(cc.noseS,'nosebig','nosesmall');mod(cc.noseW,'nosewide','nosenarrow');mod(cc.lipV,'lipfull','lipthin');mod(cc.mouthW,'mouthwide','mouthsmall');mod(cc.eyeA,'eyeangP','eyeangN',1.2);
     {const FT={model:[['oval',.75],['cheekboneN',.5],['jawN',.5],['chinwN',.3],['headfatN',.3]],egg:[['oval',.9]],round:[['round',.7],['cheek',.3]],long:[['rect',.5],['chinhP',.4]],sharp:[['sharp',.7],['cheekboneP',.2]],base:[['square',.6],['jawP',.3]],std:[]}[cc.faceT||'model']||[];for(const[n,w]of FT)if(has(n))add(dst,n,w)}
-    mod(cc.cheekB,'cheekboneP','cheekboneN');mod(cc.cheekH,'cheekUp','cheekDown');mod(cc.earP==null?.7:cc.earP,'earFwd','earBack',1.3);mod(cc.cheekV,'cheek','cheekvolN');mod(cc.chinW,'chinwP','chinwN');mod(cc.chinH,'chinhP','chinhN');mod(cc.jawW,'jawP','jawN');mod(cc.faceW,'facewP','facewN');0}};
+    mod(cc.cheekB,'cheekboneP','cheekboneN');mod(cc.cheekH,'cheekUp','cheekDown');mod(cc.earP==null?.7:cc.earP,'earFwd','earBack',1.3);mod(cc.cheekV,'cheek','cheekvolN');mod(cc.chinW,'chinwP','chinwN');mod(cc.chinH,'chinhP','chinhN');mod(cc.jawW,'jawP','jawN');0}};
   // やわらかい表情：口角・眉・目元 ＋ 顔だけ少し幼い丸みを混ぜる
-  {const FR=c.faceRef&&!m&&!kid;faceMorph(P,FR?Object.assign({},c,REF_SL):c);
+  {faceMorph(P,c);
     const kb=c.age==='kid'?0:(c.age==='sen'?.12:(m?.2:.34))+((c.faceT||'model')==='model'?.12:0);
     if(kb>0){const si=arr('skinI'),sw=arr('skinW'),hi=M_.bones.indexOf('head'),tc=arr(`T_u-${g}-child-averagemuscle-averageweight`),ty=arr(`T_u-${g}-young-averagemuscle-averageweight`),n=P.length/3,hw_=new Float32Array(n);
       let mx=0,my=0,mz=0,ws=0;for(let v=0;v<n;v++){let w=0;for(let k=0;k<4;k++)if(si[v*4+k]===hi)w+=sw[v*4+k];hw_[v]=w*w*(3-2*w);if(w>.5){mx+=(tc[v*3]-ty[v*3])*w;my+=(tc[v*3+1]-ty[v*3+1])*w;mz+=(tc[v*3+2]-ty[v*3+2])*w;ws+=w}}
@@ -95,167 +86,20 @@ MH.build=function(c,opt){
   const Ht=c.hgt?clamp(c.hgt/100,.95,2.05):(AGEH[c.age]||AGEH.a20)[m?1:0],K=Ht/(y1-y0);
   for(let i=0;i<NV;i++){P[i*3]*=K;P[i*3+1]=(P[i*3+1]-y0)*K;P[i*3+2]*=K}
   // 参考写真の顔に合わせる：瞳の間隔の半分 ht を物差しに、写真から測った目印（目・鼻・口・あご・横顔）の位置へ顔の面をなめらかに動かす
-  let K2=1;if(c.faceRef&&!m&&!kid&&!c._now){const _ib=new Uint8Array(NV),_bm=arr('bmap');for(let k=0;k<_bm.length;k++)_ib[_bm[k]]=1;const inBody0=v=>_ib[v]===1;const RP=Object.assign({},REFP,c.refP||{}),hi=M_.bones.indexOf('head'),ni=M_.bones.indexOf('neck'),ep=M_.proxies.eyes,efi=arr('eyes_fi'),efw=arr('eyes_fw');
-    const eyeC=()=>{let x0=1e9,x1=-1e9,a0=1e9,a1=-1e9,zF=-1e9;for(let i=0;i<ep.n;i++){let x=0,y=0,z=0;for(let j=0;j<3;j++){const v=efi[i*3+j],w=efw[i*3+j];x+=P[v*3]*w;y+=P[v*3+1]*w;z+=P[v*3+2]*w}if(x<=0)continue;x0=Math.min(x0,x);x1=Math.max(x1,x);a0=Math.min(a0,y);a1=Math.max(a1,y);zF=Math.max(zF,z)}return[(x0+x1)/2,(a0+a1)/2,zF]};
-    const HW=new Float32Array(NV);for(let v=0;v<NV;v++){let w=0;for(let k=0;k<4;k++)if(SI[v*4+k]===hi)w+=SW[v*4+k];HW[v]=w}
-    const ht=RP.HT*Ht/1.58,[h0,yE0]=eyeC();
-    // 口の中（肌テクスチャ上で「口の中」の区画だけに属する頂点）を見分けておく：顔の面から透けたり飛び出したりしないよう、あとで奥へ小さくまとめる
-    const cav=[];{const uvb=arr('buv'),st=new Int8Array(NV);for(let r=0;r<_bm.length;r++){const v=_bm[r],u=uvb[r*2],w=uvb[r*2+1],inn=u>.755&&u<.927&&w>.008&&w<.14;if(!inn)st[v]=-1;else if(st[v]===0)st[v]=1}for(let v=0;v<NV;v++)if(st[v]===1&&HW[v]>.5)cav.push(v,1)}   // 頭の頂点だけ（手の指など、テクスチャ上で隣り合う別の部位は除く）
-    // A. 大まかな形：頭の幅（耳の位置）と、目から下の長さ（鼻下・あご先）を写真の比率に。あごの位置は動かさず、目から上を持ち上げる
-    let earX=0;for(let v=0;v<NV;v++)if(HW[v]>.9)earX=Math.max(earX,P[v*3]);const sx=RP.EAR*ht/earX;
-    const d0=id=>(yE0-P[id*3+1]),kn=[[-3*h0,-3*h0],[0,0],[d0(RP.SUB),RP.dSUB*ht],[d0(RP.MEN),RP.dMEN*ht]];kn.push([kn[3][0]+3*h0,kn[3][1]+3*h0]);
-    const F=d=>{if(d<=kn[0][0])return d;const n=kn.length;if(d>=kn[n-1][0])return kn[n-1][1]+(d-kn[n-1][0]);let k=0;while(d>kn[k+1][0])k++;
-      const sl=q=>q<=0||q>=n-1?1:((kn[q+1][1]-kn[q-1][1])/(kn[q+1][0]-kn[q-1][0])),x0=kn[k][0],x1=kn[k+1][0],L=x1-x0,t=(d-x0)/L,t2=t*t,t3=t2*t;
-      return(2*t3-3*t2+1)*kn[k][1]+(t3-2*t2+t)*L*sl(k)+(-2*t3+3*t2)*kn[k+1][1]+(t3-t2)*L*sl(k+1)};
-    const up=F(kn[3][0])-kn[3][0];
-    for(let v=0;v<NV;v++){const w=HW[v];if(w<=0)continue;const d=yE0-P[v*3+1];P[v*3+1]+=w*(up-(F(d)-d));P[v*3]*=1-(1-sx)*w}
-    // B. 細かな形：目印の点を写真の位置へ（放射基底関数でまわりの面もなめらかに追従）
-    const V0=arr('V'),MIR={};for(const[id]of RP.LM){const x=-V0[id*3],y=V0[id*3+1],z=V0[id*3+2];let bd=1e9,bi=-1;for(let v=0;v<NV;v++){const q=Math.abs(V0[v*3]-x)+Math.abs(V0[v*3+1]-y)+Math.abs(V0[v*3+2]-z);if(q<bd){bd=q;bi=v}}MIR[id]=bi}
-    const[,yE,zF]=eyeC(),zN=P[RP.NAS*3+2]+RP.zNAS*ht,S=[],Dp=[];
-    for(const[id,u,d,zm,zv]of RP.LM)for(const sg of(u===0||P[id*3]===0?[1]:[1,-1])){const vv=sg>0?id:(MIR[id]??-1);if(vv<0)continue;const x=P[vv*3],y=P[vv*3+1],z=P[vv*3+2];
-      S.push(x,y,z);Dp.push(u==null?0:sg*u*ht-x,d==null?0:yE-d*ht-y,zm===1?zN+zv*ht-z:(zv||0)*ht)}
-    const n=S.length/3,R=RP.R*ht,phi=r=>{const q=r/R;if(q>=1)return 0;const a=1-q;return a*a*a*a*(4*q+1)},A=new Float64Array(n*n),B=[new Float64Array(n),new Float64Array(n),new Float64Array(n)];
-    for(let a=0;a<n;a++){for(let b=0;b<n;b++)A[a*n+b]=phi(Math.hypot(S[a*3]-S[b*3],S[a*3+1]-S[b*3+1],S[a*3+2]-S[b*3+2]))+(a===b?RP.LAM:0);for(let k=0;k<3;k++)B[k][a]=Dp[a*3+k]}
-    for(let col=0;col<n;col++){let pv=col;for(let r=col+1;r<n;r++)if(Math.abs(A[r*n+col])>Math.abs(A[pv*n+col]))pv=r;if(pv!==col){for(let k=0;k<n;k++){const t=A[col*n+k];A[col*n+k]=A[pv*n+k];A[pv*n+k]=t}for(const b of B){const t=b[col];b[col]=b[pv];b[pv]=t}}
-      const dg=A[col*n+col]||1e-12;for(let r=col+1;r<n;r++){const f=A[r*n+col]/dg;if(!f)continue;for(let k=col;k<n;k++)A[r*n+k]-=f*A[col*n+k];for(const b of B)b[r]-=f*b[col]}}
-    for(const b of B)for(let r=n-1;r>=0;r--){let q=b[r];for(let k=r+1;k<n;k++)q-=A[r*n+k]*b[k];b[r]=q/(A[r*n+r]||1e-12)}
-    const Q=new Float32Array(P);for(let v=0;v<NV;v++){let w=HW[v];for(let k=0;k<4;k++)if(SI[v*4+k]===ni)w+=SW[v*4+k]*RP.NKW;if(w<=0)continue;if(w>1)w=1;const x=Q[v*3],y=Q[v*3+1],z=Q[v*3+2];let dx=0,dy=0,dz=0;
-      for(let a=0;a<n;a++){const f=phi(Math.hypot(x-S[a*3],y-S[a*3+1],z-S[a*3+2]));if(f){dx+=B[0][a]*f;dy+=B[1][a]*f;dz+=B[2][a]*f}}P[v*3]+=dx*w;P[v*3+1]+=dy*w;P[v*3+2]+=dz*w}
-    // C. 輪郭：頬〜あごの幅を、写真から測った高さごとの幅へ（外側ほど強く動かし、目・鼻・口は動かさない）
-    {const NK=new Float32Array(NV);for(let v=0;v<NV;v++){let w=0;for(let k=0;k<4;k++)if(SI[v*4+k]===ni)w+=SW[v*4+k];NK[v]=w}const isC=new Uint8Array(NV);for(let q=0;q<cav.length;q+=2)isC[cav[q]]=1;
-      const CT=RP.CT,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-      for(let pass=0;pass<2;pass++){const[,yE2,zF2]=eyeC(),cw=new Float32Array(CT.length);
-        for(let v=0;v<NV;v++){if(!inBody0(v)||isC[v]||HW[v]+NK[v]<=0)continue;const d=(yE2-P[v*3+1])/ht,z=P[v*3+2];if(d>2.4&&z<zF2-2.2*ht)continue;if(d<1.75&&z<zF2-2.5*ht)continue;const ax=Math.abs(P[v*3]);for(let k=0;k<CT.length;k++)if(Math.abs(d-CT[k][0])<.09&&ax>cw[k])cw[k]=ax}
-        const sc=CT.map((t,k)=>cw[k]?clamp(t[1]*ht/cw[k],.75,1.3):1),at=(A,d)=>{if(d<=CT[0][0])return A[0];for(let k=0;k<CT.length-1;k++)if(d<=CT[k+1][0]){const t=(d-CT[k][0])/(CT[k+1][0]-CT[k][0]);return A[k]+(A[k+1]-A[k])*t}return A[CT.length-1]};
-        if(typeof window!=='undefined'&&window.__mhDebug)(window.__ct=window.__ct||[]).push(Array.from(cw).map(x=>+(x/ht).toFixed(3)));
-        for(let v=0;v<NV;v++){if(isC[v]||HW[v]+NK[v]<=0)continue;const d=(yE2-P[v*3+1])/ht,z=P[v*3+2];const wd=ss(1.0,1.5,d)*(1-ss(3.45,3.9,d))*ss(.3,.8,HW[v]),wz=1;if(wd<=0)continue;
-          const ax=Math.abs(P[v*3]),xm=at(cw,d)||1,o=ss(.45,.9,ax/xm);P[v*3]*=1+(at(sc,d)-1)*o*wd*wz}}}
-    // D. 頭の鉢：写真の頭（髪を含む輪郭）に収まるよう、頭頂を少し低く、後頭部を少し浅く
-    {const[,yE3,zF3]=eyeC();let topD=0,zb=0;for(let v=0;v<NV;v++){if(HW[v]<.9||!inBody0(v))continue;const d=(yE3-P[v*3+1])/ht;if(-d>topD)topD=-d;if(d>-1.5&&d<0){const z=(P[v*3+2]-zF3)/ht;if(z<zb)zb=z}}
-      const kv=Math.min(1,(RP.TOP-1.2)/(topD-1.2)),zm=-2.6,kz=Math.min(1,(RP.BACK+zm)/(-zb+zm));
-      for(let v=0;v<NV;v++){const w=HW[v];if(w<=0)continue;const d=(yE3-P[v*3+1])/ht;if(d<-1.2){P[v*3+1]+=w*((yE3+(1.2+(-d-1.2)*kv)*ht)-P[v*3+1]);const u=clamp((-d-1.4)/1.4,0,1);P[v*3]*=1+.13*u*u*(3-2*u)*w}   // 頭頂を低くしたぶん、上部の幅を少し広げて丸く
-        const z=(P[v*3+2]-zF3)/ht;if(z<zm)P[v*3+2]+=w*((zF3+(zm+(z-zm)*kz)*ht)-P[v*3+2])}}
-    {// 立体感：涙袋（目の下）と頬骨の頂点を少し前へ（斜めから見たときののっぺり感を減らす）
-      const[,yE5,zF5]=eyeC();for(let v=0;v<NV;v++){const w=HW[v];if(w<=0)continue;const ax=Math.abs(P[v*3])/ht,d=(yE5-P[v*3+1])/ht,z=(P[v*3+2]-zF5)/ht;if(z<-2.6)continue;
-        const tb=Math.exp(-(((d-.33)/.11)**2)-(((ax-.95)/.32)**2)),cb=Math.exp(-(((d-.85)/.38)**2)-(((ax-1.22)/.4)**2));P[v*3+2]+=w*ht*(-.03*tb+.09*cb);P[v*3]+=Math.sign(P[v*3])*w*ht*.03*cb;
-        const fc=Math.exp(-(((d-1.25)/.6)**2)-(((ax-1.15)/.6)**2));P[v*3+2]+=w*ht*.1*fc;   // 頬の前面のふくらみ
-        const G2=(d0,sd,a0,sa)=>Math.exp(-(((d-d0)/sd)**2)-(((ax-a0)/sa)**2));
-        P[v*3+2]+=w*ht*(.06*G2(1.75,.35,.75,.22)        // 口角の上のくぼみを浅く
-          -.03*G2(-.38,.22,1.0,.55)                     // 眉の下〜上まぶたの厚み
-          +.04*G2(.12,.2,.42,.16)                        // 目頭の深いくぼみを埋める
-          +.07*G2(1.05,.3,.75,.25)                      // 鼻の側面から頬へなだらかに
-          +.03*G2(2.02,.5,0,1.05)                       // 口元：歯列に沿った丸いふくらみ
-          +.09*G2(2.02,.38,1.3,.42)                      // 口角の外側のくぼみを埋めて、頬から口元へなだらかに
-          -.1*G2(-.17,.16,1.0,.55)                       // 上まぶたの上（二重の溝）を少しへこませて、まぶたをすっきり
-          +0*G2(1.72,.2,0,.2)  // 人中の溝を浅く（鼻の下から上唇へなだらかに）
-          +0*G2(2.45,.6,.75,.5)                       // 口元〜あごの両脇も前へ（中央だけがとがらないように）
-          +0*G2(2.95,.4,.55,.42)                      // あご先の両脇を前へ（あごを丸く）
-          +0*G2(2.6,.6,1.25,.6)                        // 頬の下〜あごの横を前へ（斜めから見た頬の丸み）
-          +.06*G2(1.75,.22,.82,.22)                      // 鼻の横〜口角の上の影を浅く
-          -0*G2(2.6,.16,0,.6)                         // 下唇の下のくぼみ
-          +0*G2(3.02,.28,0,.6));                      // あご先の丸み
-        // 頬の丸み：角を作らないよう、広くなだらかな山と谷だけで形を作る（頬骨の外側は奥へ、頬の下〜あごの横は前へ）
-        P[v*3+2]+=w*ht*(-.2*G2(.4,1.0,2.1,.75)+.34*G2(2.55,.75,1.35,.7))*clamp((z+3.4)/1.4,0,1);
-        {const nt=G2(1.2,.22,0,.5);P[v*3]*=1-.1*nt*w;P[v*3+1]-=w*ht*.03*nt}}}   // 鼻先を少し大きく・下向きに
-    {// 口元の断面を丸い弧に：高さごとに中央の前後位置を測り、そこから左右へ「中央−k×横の距離²」の弧になるよう寄せる（溝や段を作らない）
-      const[,yE8,zF8]=eyeC(),isC8=new Uint8Array(NV);for(let q=0;q<cav.length;q+=2)isC8[cav[q]]=1;
-      const NB=40,D0=1.6,D1=3.4,zm=new Float32Array(NB+1).fill(-1e9),bi=d=>Math.round((d-D0)/(D1-D0)*NB);
-      for(let v=0;v<NV;v++){if(!inBody0(v)||HW[v]<.5||isC8[v]||Math.abs(P[v*3])>.06*ht)continue;const d=(yE8-P[v*3+1])/ht;if(d<D0-.05||d>D1+.05)continue;const b=clamp(bi(d),0,NB);if(P[v*3+2]>zm[b])zm[b]=P[v*3+2]}
-      for(let b=0;b<=NB;b++)if(zm[b]<-1e8){let l=b,r=b;while(l>0&&zm[l]<-1e8)l--;while(r<NB&&zm[r]<-1e8)r++;zm[b]=zm[l]>-1e8?zm[l]:zm[r]}
-      {const o=zm.slice();for(let b=1;b<NB;b++)zm[b]=(o[b-1]+2*o[b]+o[b+1])/4}
-      const KQ=[[1.6,.9],[1.85,1.2],[2.1,1.1],[2.4,1.0],[2.7,.75],[3.0,.55],[3.4,.5]],kq=d=>{for(let k=0;k<KQ.length-1;k++)if(d<=KQ[k+1][0]){const t=clamp((d-KQ[k][0])/(KQ[k+1][0]-KQ[k][0]),0,1);return KQ[k][1]+(KQ[k+1][1]-KQ[k][1])*t}return KQ[KQ.length-1][1]};
-      const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-      // 唇の横幅：写真では合わせ目と唇の赤い部分が口角（0.9h）近くまで続くので、口元を横へ広げる（中央は動かさず、外側ほど元に戻す）
-      for(let v=0;v<NV;v++){if(HW[v]<=.05)continue;const d=(yE8-P[v*3+1])/ht;if(d<1.55||d>2.95)continue;const ax=Math.abs(P[v*3])/ht;if(ax>1.25)continue;if(P[v*3+2]<zF8-2.6*ht)continue;
-        const vy=ss(1.55,1.85,d)*(1-ss(2.55,2.95,d));P[v*3]*=1+RP.LIPW*(1-ss(.4,1.22,ax))*vy*HW[v]}
-      for(let v=0;v<NV;v++){if(HW[v]<=.05||isC8[v])continue;const d=(yE8-P[v*3+1])/ht;if(d<D0||d>D1)continue;const ax=Math.abs(P[v*3])/ht;if(ax>1.3)continue;
-        const zc=zm[clamp(bi(d),0,NB)];if(P[v*3+2]<zc-1.6*ht)continue;const zt=zc-kq(d)*ax*ax*ht;
-        const lipB=ss(1.82,1.92,d)*(1-ss(2.5,2.62,d))*(1-ss(.8,.95,ax));   // 唇の部分は弧を弱く（唇の形を残す）
-        const wgt=HW[v]*.75*(1-.92*lipB)*ss(D0,D0+.25,d)*(1-ss(D1-.3,D1,d))*(1-ss(.95,1.3,ax));P[v*3+2]+=(zt-P[v*3+2])*wgt}
-      // 唇の丸い帯：上唇（1.93〜2.11）と下唇（2.13〜2.56）に、中央が厚く口角へ細くなる丸みを足す。合わせ目は奥のまま
-      for(let v=0;v<NV;v++){if(HW[v]<=.05||isC8[v])continue;const d=(yE8-P[v*3+1])/ht,ax=Math.abs(P[v*3])/ht;if(ax>1.0||d<1.9||d>2.8)continue;if(P[v*3+2]<zF8-2.2*ht)continue;
-        const wx=1-ss(.55,1.0,ax);
-        const up=d<2.12?Math.sin(Math.PI*clamp((d-1.92)/.2,0,1)):0,lo=d>2.12?(d<2.36?Math.sin(Math.PI/2*clamp((d-2.12)/.24,0,1)):Math.cos(Math.PI/2*clamp((d-2.36)/.42,0,1))):0;
-        P[v*3+2]+=HW[v]*ht*(.06*up+.07*lo)*wx+HW[v]*ht*RP.LIPS*(up+lo)*ss(.15,.55,ax)*(1-ss(.72,.98,ax))}
-      // 唇を閉じる：上唇と下唇のふち（合わせ目の上下）を合わせ目の線へ寄せ、少し前へ出して、すき間の溝を細い線にする
-      {const YS=[[0,2.105],[.25,2.08],[.6,2.03],[.95,1.94],[1.2,1.88]],ys=a=>{for(let k=0;k<YS.length-1;k++)if(a<=YS[k+1][0]){const t=(a-YS[k][0])/(YS[k+1][0]-YS[k][0]);return YS[k][1]+(YS[k+1][1]-YS[k][1])*t}return YS[YS.length-1][1]};
-        for(let v=0;v<NV;v++){if(HW[v]<=.5||isC8[v])continue;const d=(yE8-P[v*3+1])/ht,ax=Math.abs(P[v*3])/ht;if(ax>1.15)continue;if(P[v*3+2]<zF8-2.4*ht)continue;
-          const dd=d-ys(ax),R=RP.SEAMR;if(Math.abs(dd)>R)continue;const t=1-Math.abs(dd)/R,t2=t*t,wx=1-ss(.95,1.15,ax);
-          const kc=ss(.55,.85,ax),tw=t2*(1-kc)+t*kc;P[v*3+1]+=dd*ht*(RP.SEAMY+(1-RP.SEAMY)*kc)*tw*wx;P[v*3+2]+=RP.SEAMZ*ht*t2*wx;
-          {const kk=ss(.45,.65,ax)*(1-ss(.92,1.1,ax));if(dd<0){P[v*3+1]-=.035*ht*t*kk;P[v*3+2]+=.03*ht*t*kk}else{P[v*3+2]-=.03*ht*t*kk}}}}   // 口角の近くは上唇を少しかぶせて、下唇の上面が白く光らないように
-      // 口元のふくよかさ：口のまわり全体を少し前へ（歯列の上に肉がのった丸み）
-      for(let v=0;v<NV;v++){if(HW[v]<=.05||isC8[v])continue;const d=(yE8-P[v*3+1])/ht,ax=Math.abs(P[v*3])/ht;if(d<1.5||d>3.1||ax>1.5)continue;if(P[v*3+2]<zF8-2.6*ht)continue;
-        P[v*3+2]+=HW[v]*ht*(RP.MFULL*Math.exp(-(((d-2.2)/.42)**2)-((ax/.75)**2))+.12*Math.exp(-(((d-2.6)/.15)**2)-(((ax-.4)/.25)**2))+RP.LLB*Math.exp(-(((d-2.36)/.1)**2)-((ax/.6)**4))-RP.LLF*Math.exp(-(((d-2.7)/.09)**2)-((ax/.6)**4)))}}   // ＋下唇の下の両脇を埋めて、下唇の下のV字の影をなくす
-    {// MakeHuman公式の唇・あごの形状データ（CC0）を、写真に合わせた顔の上に重ねる（口の幅・唇の厚み・あごの長さと肉付き）
-      const LT=M_.LT;if(LT)for(const n in RP.LTW){const t=LT[n],w=RP.LTW[n]*.1;if(!t||!w)continue;for(let j=0;j<t.i.length;j++){const v=t.i[j]*3;if(v>=P.length)continue;P[v]+=t.d[j*3]*w;P[v+1]+=t.d[j*3+1]*w;P[v+2]+=t.d[j*3+2]*w}}}
-    {// 唇を柔らかく：唇とまわりの角・折れ目を、となりの頂点の平均へ寄せてならす（合わせ目と口の中は動かさない）。ならしで減ったふくらみは前へ少し戻す
-      const[,yE6,zF6]=eyeC(),tr=arr('btri'),isC6=new Uint8Array(NV),wt=new Float32Array(NV),nb=new Map(),ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};for(let q=0;q<cav.length;q+=2)isC6[cav[q]]=1;
-      for(let v=0;v<NV;v++){if(HW[v]<=.5||isC6[v])continue;const d=(yE6-P[v*3+1])/ht,ax=Math.abs(P[v*3])/ht;if(d<1.8||d>2.85||ax>1.0||P[v*3+2]<zF6-1.6*ht)continue;
-        const sd=Math.abs(d-(2.1-.25*ax*ax));wt[v]=RP.LSM*ss(.03,.07,sd)*(1-ss(.75,1.0,ax))*ss(1.8,1.9,d)*(1-ss(2.7,2.85,d))}
-      for(let t=0;t<tr.length;t+=3){const a=_bm[tr[t]],b=_bm[tr[t+1]],c2=_bm[tr[t+2]];for(const[p_,q_]of[[a,b],[b,c2],[c2,a]]){if(wt[p_]>0)(nb.get(p_)||nb.set(p_,new Set()).get(p_)).add(q_);if(wt[q_]>0)(nb.get(q_)||nb.set(q_,new Set()).get(q_)).add(p_)}}
-      const z0=new Float32Array(NV);for(const[v]of nb)z0[v]=P[v*3+2];
-      for(let it=0;it<8;it++){const Q=new Float32Array(P);for(const[v,S]of nb){let x=0,y=0,z=0;for(const u of S){x+=Q[u*3];y+=Q[u*3+1];z+=Q[u*3+2]}const n=S.size,w=wt[v];P[v*3]+=(x/n-Q[v*3])*w;P[v*3+1]+=(y/n-Q[v*3+1])*w;P[v*3+2]+=(z/n-Q[v*3+2])*w}}
-      for(const[v]of nb){const dz=z0[v]-P[v*3+2];if(dz>0)P[v*3+2]+=dz*.85}}
-    {// 上下の唇を一文字に：口の中に接する唇のふち（1列目）と、その外側（2列目）を、まっすぐな合わせ目の線の高さへそろえ、前後も上下で同じ位置にして触れ合わせる
-      const[,yE5,zF5]=eyeC(),tr=arr('btri'),isC=new Uint8Array(NV),nb=new Map();for(let q=0;q<cav.length;q+=2)isC[cav[q]]=1;
-      const link=(p_,q_)=>{(nb.get(p_)||nb.set(p_,new Set()).get(p_)).add(q_)};
-      for(let t=0;t<tr.length;t+=3){const a=_bm[tr[t]],b=_bm[tr[t+1]],c2=_bm[tr[t+2]];link(a,b);link(b,a);link(b,c2);link(c2,b);link(c2,a);link(a,c2)}
-      const r1=[],in1=new Uint8Array(NV);for(let v=0;v<NV;v++){if(isC[v]||HW[v]<=.5)continue;const S=nb.get(v);if(!S)continue;let hc=0;for(const u of S)if(isC[u]){hc=1;break}if(!hc)continue;const d=(yE5-P[v*3+1])/ht;if(d<1.8||d>2.45||P[v*3+2]<zF5-2.2*ht)continue;r1.push(v);in1[v]=1}
-      const r2=[];for(const v of r1)for(const u of nb.get(v))if(!in1[u]&&!isC[u]&&HW[u]>.5&&r2.indexOf(u)<0){const d=(yE5-P[u*3+1])/ht;if(d>1.8&&d<2.45)r2.push(u)}
-      let sy=0,n=0,xm=0;for(const v of r1){xm=Math.max(xm,Math.abs(P[v*3]));if(Math.abs(P[v*3])<.15*ht){sy+=P[v*3+1];n++}}const yc=n?sy/n:P[RP.SUB*3+1];
-      const NB=24,zb=new Float32Array(NB+1).fill(-1e9),bi=x=>Math.min(NB,Math.round(Math.abs(x)/xm*NB));for(const v of r1){const b=bi(P[v*3]);zb[b]=Math.max(zb[b],P[v*3+2])}for(let b=NB-1;b>=0;b--)if(zb[b]<-1e8)zb[b]=zb[b+1];
-      const yl=x=>yc+RP.SEAMC*ht*(x/xm)**2;   // 合わせ目の線：ほぼまっすぐ（口角へわずかに上がる）
-      for(const v of r1){const x=P[v*3],t=Math.abs(x)/xm,k=1-Math.max(0,(t-.92)/.08);P[v*3+1]+=(yl(x)-P[v*3+1])*k;P[v*3+2]+=(zb[bi(x)]-.004*ht-P[v*3+2])*.7*k}
-      for(const v of r2){const x=P[v*3],t=Math.min(1,Math.abs(x)/xm),dy=yl(x)-P[v*3+1];P[v*3+1]+=dy*.35*(1-t*t)}
-      // 外から見える合わせ目：唇の表面のうち合わせ目の近く（上下 R 以内）を、口角まで続くほぼまっすぐな線へ寄せる。口角の近くは上唇を少しかぶせて隙間を見せない
-      const dc=(yE5-yc)/ht,xc=RP.MCORN,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},R=RP.SEAMR2;
-      for(let v=0;v<NV;v++){if(isC[v]||in1[v]||HW[v]<=.5)continue;const ax=Math.abs(P[v*3])/ht;if(ax>xc+.08)continue;if(P[v*3+2]<zF5-2.2*ht)continue;const d=(yE5-P[v*3+1])/ht,ys=dc-RP.SEAMC*(ax/xc)**2-.1*ss(.75,1,ax/xc)*ax/xc,dd=d-ys;if(Math.abs(dd)>R)continue;
-        const t=1-Math.abs(dd)/R,w=(dd>0?t:t*t)*(1-ss(xc-.02,xc+.08,ax));P[v*3+1]+=dd*ht*.92*w;
-        const kk=ss(.55,.85,ax/xc);if(dd<0){P[v*3+1]-=.035*ht*t*kk;P[v*3+2]+=.03*ht*t*kk}}
-      // 唇のふち：上唇の下側・下唇の上側を、合わせ目へ向かって丸く巻き込むように奥へ引き、ぷるんとした丸みを出す
-      {const A=RP.ROLLA*ht,Rr=RP.ROLLR;for(let v=0;v<NV;v++){if(isC[v]||HW[v]<=.5)continue;const ax=Math.abs(P[v*3])/ht;if(ax>xc)continue;if(P[v*3+2]<zF5-2.2*ht)continue;const d=(yE5-P[v*3+1])/ht,ys=dc-RP.SEAMC*(ax/xc)**2-.1*ss(.75,1,ax/xc)*ax/xc,dd=d-ys,q=Math.abs(dd)/Rr;if(q>2.2)continue;
-        const tp=1-ss(.6,1,ax/xc),rin=q<1?(1-q)*(1-q):0,bul=Math.exp(-(((q-1.35)/.45)**2));P[v*3+2]+=(-A*rin+RP.ROLLB*ht*bul)*tp}}
-      // 下あご：下唇からあごにかけてを少し奥へ引き、下唇が上唇より少し内側で合うようにする
-      {const J=RP.JAWB*ht;for(let v=0;v<NV;v++){if(HW[v]<=.5)continue;const ax=Math.abs(P[v*3])/ht;if(ax>2.3)continue;const d=(yE5-P[v*3+1])/ht,axc=Math.min(ax,xc),ys=dc-RP.SEAMC*(axc/xc)**2-.1*ss(.75,1,axc/xc)*axc/xc,dd=d-ys;if(dd<-.05||d>4.4)continue;
-        const w=ss(-.02,.22,dd)*(1-ss(3.5,4.3,d))*(1-ss(1.2,2.2,ax));P[v*3+2]-=J*w}}}
-    for(let q=0;q<cav.length;q+=2){const v=cav[q]*3,g=cav[q+1];P[v+2]-=RP.CAV*ht*g;P[v]*=1-.5*g}
-    // 首を少し細く／身長を元に戻す（頭を持ち上げたぶん全体をわずかに縮める）
-    {// 首の太さ：あごの下から肩の手前まで、ほぼ一定の太さ（写真の首の半幅 ≒ 1.3h）にそろえ、肩へはなだらかにつなぐ
-      const[,yE4]=eyeC(),ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},B0=2.9,B1=5.6,NB=27,cw=new Float32Array(NB+1),bi=d=>clamp(Math.round((d-B0)/(B1-B0)*NB),0,NB);
-      for(let v=0;v<NV;v++){if(!inBody0(v)||HW[v]>.5)continue;const d=(yE4-P[v*3+1])/ht;if(d<B0-.05||d>B1+.05)continue;const ax=Math.abs(P[v*3]);if(ax>3.5*ht)continue;const b=bi(d);if(ax>cw[b])cw[b]=ax}
-      const f=new Float32Array(NB+1);for(let b=0;b<=NB;b++){const d=B0+(B1-B0)*b/NB,tg=RP.NECKW*ht,k=ss(4.5,5.3,d);f[b]=cw[b]?clamp(tg/cw[b],.8,1.9)*(1-k)+k:1}
-      for(let it=0;it<3;it++){const o=f.slice();for(let b=1;b<NB;b++)f[b]=(o[b-1]+2*o[b]+o[b+1])/4}
-      for(let v=0;v<NV;v++){const w=1-ss(.35,.85,HW[v]);if(w<=0)continue;const d=(yE4-P[v*3+1])/ht;if(d<B0-.3||d>B1)continue;const t=(d-B0)/(B1-B0)*NB,b0=clamp(Math.floor(t),0,NB),b1=Math.min(NB,b0+1),fr=clamp(t-b0,0,1),fx=f[b0]+(f[b1]-f[b0])*fr,g=ss(B0-.3,B0+.1,d);P[v*3]*=1+(fx-1)*w*g}}
-    {// 輪郭をなめらかに：頬〜あごの外側（目・鼻・口は除く）の頂点を、となりの頂点の平均へ少しずつ寄せて、角ばりを取る
-      const[,yE7,zF7]=eyeC(),tr=arr('btri'),nb=new Map(),ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},wt=new Float32Array(NV);
-      for(let v=0;v<NV;v++){if(HW[v]<=.05&&!inBody0(v))continue;const d=(yE7-P[v*3+1])/ht,ax=Math.abs(P[v*3])/ht,z=(P[v*3+2]-zF7)/ht;if(z<-3.6||!inBody0(v))continue;
-        const face=ss(.5,1,d)*(1-ss(3.9,4.4,d)),outer=Math.max(ss(.95,1.4,ax),ss(2.55,2.95,d)),mc=Math.exp(-(((d-2.05)/.34)**2)-(((ax-.98)/.32)**2))*ss(.62,.8,ax);const pm=ss(2.48,2.6,d)*(1-ss(3.05,3.3,d))*(1-ss(1.1,1.4,ax))*.85+Math.exp(-(((d-2.35)/.22)**2)-(((ax-.8)/.17)**2))*.85+Math.exp(-(((d-1.7)/.32)**2)-(((ax-.92)/.22)**2))*.75+ss(1.5,1.62,d)*(1-ss(1.8,1.9,d))*ss(.35,.55,ax)*(1-ss(1.1,1.35,ax))*.5,cr=(c.faceRef&&z>-1.3)?Math.max(Math.exp(-(((d+.02)/.18)**2)-(((ax-1.42)/.2)**2)),Math.exp(-(((d-.08)/.2)**2)-(((ax-1.6)/.18)**2)))*RP.CROW+Math.exp(-(((d-.5)/.17)**2)-(((ax-1.02)/.38)**2))*RP.UNDE+Math.exp(-(((ax-.75-(d-1.45)*.36)/.2)**2))*ss(1.35,1.55,d)*(1-ss(2.2,2.4,d))*RP.NLF:0;wt[v]=Math.max(face*outer*.6,mc*.9,pm,cr)}   /* 目尻のしわ（目じりの外の深い溝）もならす */   // 口角の外側のくぼみもならす
-      for(let t=0;t<tr.length;t+=3){const a=_bm[tr[t]],b=_bm[tr[t+1]],c2=_bm[tr[t+2]];for(const[p_,q_]of[[a,b],[b,c2],[c2,a]]){if(wt[p_]>0)(nb.get(p_)||nb.set(p_,new Set()).get(p_)).add(q_);if(wt[q_]>0)(nb.get(q_)||nb.set(q_,new Set()).get(q_)).add(p_)}}
-      for(let it=0;it<10;it++){const Q=new Float32Array(P);for(const[v,S]of nb){let x=0,y=0,z=0;for(const u of S){x+=Q[u*3];y+=Q[u*3+1];z+=Q[u*3+2]}const n=S.size,w=wt[v];P[v*3]+=(x/n-Q[v*3])*w;P[v*3+1]+=(y/n-Q[v*3+1])*w;P[v*3+2]+=(z/n-Q[v*3+2])*w}}}
-    {/* ほうれい線：笑ったときに溝が深くならないよう、線の通り道では笑顔の動きを少し弱める */const[,yEn]=eyeC(),ssn=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-    for(let v=0;v<NV;v++){if(HW[v]<=.5)continue;const d=(yEn-P[v*3+1])/ht,ax=Math.abs(P[v*3])/ht;const g=Math.exp(-(((ax-.76-(d-1.45)*.36)/.22)**2))*ssn(1.3,1.55,d)*(1-ssn(2.25,2.5,d))*REFP.NLX;if(g<=0)continue;for(let k=0;k<3;k++)EXM[v*3+k]*=1-g}}
-    let yt=-1e9;for(let k=0;k<bmap.length;k++)yt=Math.max(yt,P[bmap[k]*3+1]);K2=Ht/yt;for(let i=0;i<P.length;i++)P[i]*=K2
-    {const D=new Float32Array(P.length);faceMorph(D,c);const D0=new Float32Array(P.length);faceMorph(D0,Object.assign({},c,REF_SL));let any=0;for(let i=0;i<D.length;i++)if(D[i]!==D0[i]){any=1;break}
-      if(any){const kk=K*K2,[,yE6]=eyeC(),ss6=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};for(let v=0;v<NV;v++){const d=(yE6-P[v*3+1])/ht,wv=ss6(-2.4,-1.4,d);if(wv<=0)continue;for(let k=0;k<3;k++)P[v*3+k]+=(D[v*3+k]-D0[v*3+k])*kk*wv}}}}   // 頭のてっぺんは動かさない（髪から地肌が出ないように）
+  let K2=1;   // 頭のてっぺんは動かさない（髪から地肌が出ないように）
   for(let i=0;i<BL.length;i++){BL[i]*=K*K2;EXM[i]*=K*K2}
   // 目の横幅のスライダー：左右それぞれの目のまわりを、目の中心から横方向に広げる／縮める（目玉は丸いまま。あとで目玉の横の伸びを打ち消す）
   let eyeWK=1;{const ew=clamp(c.eyeW||0,-1,1);if(ew){const ep=M_.proxies.eyes,efi=arr('eyes_fi'),efw=arr('eyes_fw'),f=1+.16*ew;eyeWK=f;
     for(const s of[1,-1]){let cx=0,cy=0,cz=0,n=0,x0=1e9,x1=-1e9;for(let i=0;i<ep.n;i++){let x=0,y=0,z=0;for(let j=0;j<3;j++){const v=efi[i*3+j],w=efw[i*3+j];x+=P[v*3]*w;y+=P[v*3+1]*w;z+=P[v*3+2]*w}if(Math.sign(x)!==s)continue;cx+=x;cy+=y;cz+=z;n++;x0=Math.min(x0,x);x1=Math.max(x1,x)}if(!n)continue;cx/=n;cy/=n;cz/=n;const r=(x1-x0)/2;
       for(let v=0;v<NV;v++){const x=P[v*3];if(Math.sign(x)!==s)continue;const dx=x-cx,dy=P[v*3+1]-cy,dz=P[v*3+2]-cz;if(dz<-2*r)continue;const w=Math.exp(-((dx/(1.9*r))**2)-((dy/(1.25*r))**2));if(w<.01)continue;P[v*3]+=dx*(f-1)*w*(dx*s<0?.4:1)}}}}
+  // 顔の幅のスライダー：こめかみの下（目の高さ〜頬骨の横）の幅だけを広げる／狭める。目・鼻・口とあご先は動かさない
+  {const fw=clamp(c.faceW||0,-1,1);if(fw){const ep=M_.proxies.eyes,efi=arr('eyes_fi'),efw=arr('eyes_fw'),hi=M_.bones.indexOf('head');let ex=0,ey=0,ez=0,n=0;
+    for(let i=0;i<ep.n;i++){let x=0,y=0,z=0;for(let j=0;j<3;j++){const v=efi[i*3+j],w=efw[i*3+j];x+=P[v*3]*w;y+=P[v*3+1]*w;z+=P[v*3+2]*w}ex+=Math.abs(x);ey+=y;ez+=z;n++}
+    if(n){ex/=n;ey/=n;ez/=n;const ht=ex,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},yc=ey-.55*ht;
+      for(let v=0;v<NV;v++){let w=0;for(let k=0;k<4;k++)if(SI[v*4+k]===hi)w+=SW[v*4+k];if(w<=0)continue;const x=P[v*3],ax=Math.abs(x),dy=(P[v*3+1]-yc)/ht;
+        const g=Math.exp(-((dy/1.05)**2))*ss(1.15*ht,2.1*ht,ax)*ss(ez-5.5*ht,ez-2.5*ht,P[v*3+2])*Math.min(1,w*1.4);if(g>.002)P[v*3]=x*(1+.15*fw*g)}}}}
   // 体型を三面図（正面・横）に合わせる：高さごとの体の幅（脚は内側と外側）と前後の厚みを、身長に対する比で合わせる。腕・首・頭は動かさない
-  if(c.faceRef&&!m&&!kid&&!c._nobody){const BR=[[.08,.061,.024,.049],[.12,.069,.021,.057],[.16,.077,.016,.068],[.2,.083,.012,.079],[.24,.082,.015,.076],[.28,.077,.012,.076],[.32,.079,.009,.077],[.36,.086,.008,.092],[.4,.094,.004,.104],[.44,.1,.002,.114],[.48,.104,0,.126],[.52,.101,0,.137],[.56,.0915,0,.132],[.6,.0756,0,.105],[.64,.061,0,.095],[.68,.067,0,.107],[.72,.077,0,.128],[.75,.082,0,.134]];
-    const B=M_.bones,bi=n=>B.indexOf(n),ARM=new Set(['shL','elL','wrL','shR','elR','wrR'].map(bi)),LEG=new Set(['thL','knL','anL','thR','knR','anR'].map(bi)),HN=new Set([bi('head'),bi('neck')]);
-    const wSet=(v,S)=>{let w=0;for(let k=0;k<4;k++)if(S.has(SI[v*4+k]))w+=SW[v*4+k];return w},ib=new Uint8Array(NV);for(let k=0;k<bmap.length;k++)ib[bmap[k]]=1;
-    const n=BR.length,mo=new Float32Array(n),mi=new Float32Array(n).fill(1e9),z0=new Float32Array(n).fill(1e9),z1=new Float32Array(n).fill(-1e9);
-    for(let v=0;v<NV;v++){if(!ib[v]||wSet(v,ARM)>.35)continue;const t=P[v*3+1]/Ht,ax=Math.abs(P[v*3]),z=P[v*3+2],lg=wSet(v,LEG)>.5;for(let k=0;k<n;k++)if(Math.abs(t-BR[k][0])<.022){if(ax>mo[k])mo[k]=ax;if(lg&&ax<mi[k])mi[k]=ax;if(z<z0[k])z0[k]=z;if(z>z1[k])z1[k]=z}}
-    const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},at=(f,t)=>{if(t<=BR[0][0])return f(0);for(let k=0;k<n-1;k++)if(t<=BR[k+1][0]){const u=(t-BR[k][0])/(BR[k+1][0]-BR[k][0]);return f(k)+(f(k+1)-f(k))*u}return f(n-1)};
-    if(typeof window!=='undefined'&&window.__mhDebug)window.__bodyM=BR.map((r,k)=>[r[0],+(mo[k]/Ht).toFixed(4),+((mi[k]>1e8?0:mi[k])/Ht).toFixed(4),+((z1[k]-z0[k])/Ht).toFixed(4)]);
-    const T1=.1,sh10=(at(k=>BR[k][1],T1)+at(k=>BR[k][2],T1))/2*Ht-(at(k=>mo[k],T1)+at(k=>mi[k]>1e8?0:mi[k],T1))/2;   // 足首から下は形を変えず、すねの位置に合わせて横へ平行移動
-    for(let v=0;v<NV;v++){const wa=wSet(v,ARM),wh=wSet(v,HN);if(wa>.6||wh>.5)continue;const t=P[v*3+1]/Ht;if(t<T1){const f=1-ss(T1-.02,T1,t);if(f>0&&Math.abs(P[v*3])>.01)P[v*3]+=(P[v*3]<0?-1:1)*sh10*f}
-      const wt=ss(T1-.02,T1,t)*(1-ss(.7,.79,t))*(1-ss(.3,.6,wa));if(wt<=0)continue;
-      const x=P[v*3],ax=Math.abs(x),sg=x<0?-1:1,To=at(k=>BR[k][1],t)*Ht,Ti=at(k=>BR[k][2],t)*Ht,Td=at(k=>BR[k][3],t)*Ht,Mo=at(k=>mo[k],t),Mi=at(k=>mi[k]>1e8?0:mi[k],t),Z0=at(k=>z0[k],t),Z1=at(k=>z1[k],t);
-      let nx=ax;if(Mi>.004&&Ti>.001&&wSet(v,LEG)>.5&&Mo-Mi>.01)nx=Ti+(ax-Mi)*(To-Ti)/(Mo-Mi);else if(Mo>.01)nx=ax*To/Mo;
-      const zc=(Z0+Z1)/2,nz=Z1-Z0>.01?zc+(P[v*3+2]-zc)*Td/(Z1-Z0):P[v*3+2];P[v*3]=x+(sg*nx-x)*wt;P[v*3+2]+=(nz-P[v*3+2])*wt}}
+  
   const jp=n=>{const l=M_.joints[n],v=new THREE.Vector3();for(const i of l)v.x+=P[i*3],v.y+=P[i*3+1],v.z+=P[i*3+2];return v.multiplyScalar(1/l.length)};
   const JP={};for(const n in M_.joints)JP[n]=jp(n);
   // 右手の「握る形」：手の頂点から指の向き・手のひらの向きを求め、指の付け根から先を手のひら側へ丸める（指の骨がないモデル用）
@@ -294,15 +138,6 @@ MH.build=function(c,opt){
       const b3=new THREE.Bone();b3.position.set(0,-l2,0);b2.add(b3);J[c_+S]=b3;
       if(a==='th'){b3.quaternion.copy(qd.clone().multiply(q1).invert())}
       dims[a+S]=[l1,l2]}}
-  // 取り込みモデルの標準服では、手の持ち方と関節だけを再利用する。
-  // 仕立て済みの服は体の表面も使って調整するため、通常の生成を続ける。
-  if(opt.rigOnly){
-    J.hc=new THREE.Group();J.head.add(J.hc);
-    for(const side of ['L','R'])for(const part of ['fg','fq','tb','to'])J[part+side]=new THREE.Object3D();
-    J.tails=[];J.headM={material:{}};J.faceO=J.faceC=null;
-    return {root,J,c,gripB:GRIP,p:{H:Ht,kid,sen,m},ph:0,t:0,blink:2,closed:false,
-      look:0,lookT:0,lookTarget:0,amp:0};
-  }
   // 肩まわりの頂点の結び付けをなだらかに：腕を上げたとき、肩の丸み（三角筋）や袖が胴体に取り残されず、腕といっしょに動くように
   {const bix=n=>BN.indexOf(n),SP=bix('spine');for(const S of['L','R']){const B=bix('sh'+S),p0=JP['sh'+S],d1=JP['el'+S].clone().sub(p0),L=d1.length();d1.normalize();
     const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)},r=new THREE.Vector3();
@@ -368,9 +203,9 @@ MH.build=function(c,opt){
   const addSkin=(ge,mat)=>{const k=new THREE.SkinnedMesh(ge,mat);k.castShadow=true;k.receiveShadow=true;k.frustumCulled=false;root.add(k);skinned.push(k);return k};
   const tone=new THREE.Color(c.skin),base=new THREE.Color('#fde6d6');const skinCol=new THREE.Color(clamp(tone.r/base.r,0,1.1),clamp(tone.g/base.g,0,1.1),clamp(tone.b/base.b,0,1.1)).multiplyScalar(.9);
   const skinAge=(c.age==='sen')?'old':(c.age==='mid')?'middleage':'young';
-  const skinF=(c.faceRef&&!m&&!kid)?'skin_ref_female.jpg':`skin_${skinAge}_${g}.jpg`;   // 写真の顔に寄せた肌（顔部分に参考写真を焼き込み済み）
-  const skinMat=new THREE.MeshPhysicalMaterial({map:tex(skinF),color:skinCol,roughness:(c.faceRef&&!m&&!kid)?.58:.72,sheen:.3,sheenRoughness:.7,sheenColor:new THREE.Color('#ffb8a0'),emissive:skinCol.clone().multiplyScalar(.2),emissiveMap:tex(skinF),envMapIntensity:.7});
-  const body=addSkin(mkGeo((a,b,c2)=>!(covered[a]&&covered[b]&&covered[c2]),0,true),skinMat);body.userData.mhBody=1;   // 取り込んだモデルに服を着せかえるときの目印（体）
+  const skinF=`skin_${skinAge}_${g}.jpg`;
+  const skinMat=new THREE.MeshPhysicalMaterial({map:tex(skinF),color:skinCol,roughness:.72,sheen:.3,sheenRoughness:.7,sheenColor:new THREE.Color('#ffb8a0'),emissive:skinCol.clone().multiplyScalar(.2),emissiveMap:tex(skinF),envMapIntensity:.7});
+  const body=addSkin(mkGeo((a,b,c2)=>!(covered[a]&&covered[b]&&covered[c2]),0,true),skinMat);
   const ytex=O==='yukata'&&opt.patternTex?opt.patternTex(TP,EX,0):null;if(ytex)ytex.repeat.set(10,10);
   for(const[mask,col,off]of shells){const mat=col==='Y'?new THREE.MeshStandardMaterial({map:ytex,roughness:.9,side:THREE.DoubleSide,normalMap:wrinkleTex(),normalScale:new THREE.Vector2(.8,.8)}):new THREE.MeshStandardMaterial({color:col,roughness:O==='down'?.6:.88,side:THREE.DoubleSide,normalMap:wrinkleTex(),normalScale:new THREE.Vector2(.8,.8)});
     addSkin(mkGeo((a,b,c2)=>mask(a)&&mask(b)&&mask(c2),off,false),mat).userData.wear=1}
@@ -412,13 +247,17 @@ MH.build=function(c,opt){
     const gm=addSkin(f.ge,mat);gm.userData.wear=1;return gm};
   if(gar)for(const k of gar)garment(k);
   /* 目の大きさのスライダー：まぶたのすき間だけでなく黒目も一緒に大きく／小さくする（白目ばかり増えて小さく見えないように） */
-  const eyeK=clamp(1+.14*((c.eyeS==null?.5:c.eyeS)-((c.faceRef&&!m&&!kid)?REF_SL.eyeS:.5)),.86,1.12);
-  const eyeG=[];{const f=fit('eyes'),p=f.ge.attributes.position,uvA=f.ge.attributes.uv,ix=f.ge.index.array,em=new THREE.MeshStandardMaterial({map:tex('eye_'+((c.faceRef&&!m&&!kid)?'dark':eyeFile(c.eye))+'.png'),roughness:.12,alphaTest:.5});if(c.faceRef&&!m&&!kid){em.emissive=new THREE.Color(.13,.13,.13);em.emissiveMap=em.map}
+  const eyeK=clamp(1+.14*((c.eyeS==null?.5:c.eyeS)-.5),.86,1.12);
+  const eyeG=[];{const f=fit('eyes'),p=f.ge.attributes.position,uvA=f.ge.attributes.uv,ix=f.ge.index.array,em=new THREE.MeshStandardMaterial({map:tex('eye_'+eyeFile(c.eye)+'.png'),roughness:.12,alphaTest:.5});if(false&&!m&&!kid){em.emissive=new THREE.Color(.13,.13,.13);em.emissiveMap=em.map}
     for(const s of[1,-1]){let cx=0,cy=0,cz=0,n=0;for(let i=0;i<p.count;i++)if(Math.sign(p.getX(i))===s){cx+=p.getX(i);cy+=p.getY(i);cz+=p.getZ(i);n++}if(!n)continue;cx/=n;cy/=n;cz/=n;
       const pos=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){pos[i*3]=p.getX(i)-cx;pos[i*3+1]=p.getY(i)-cy;pos[i*3+2]=p.getZ(i)-cz}
       const sub=[];for(let i=0;i<ix.length;i+=3)if(Math.sign(p.getX(ix[i]))===s)sub.push(ix[i],ix[i+1],ix[i+2]);
-      const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(pos,3));ge.setAttribute('uv',uvA);ge.setIndex(sub);ge.computeVertexNormals();const g2=new THREE.Group();g2.position.set(cx,cy,cz);const em_=new THREE.Mesh(ge,em);em_.scale.set(eyeK*(1+Math.max(0,eyeWK-1)*.45),eyeK,1);g2.add(em_);hc.add(g2);eyeG.push(g2)}}
-  if(M_.proxies.teeth&&c.exp==='smile'&&!(c.faceRef&&!m&&!kid)){const f=fit('teeth');
+      const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(pos,3));ge.setAttribute('uv',uvA);ge.setIndex(sub);ge.computeVertexNormals();const g2=new THREE.Group();g2.position.set(cx,cy,cz);const em_=new THREE.Mesh(ge,em);em_.scale.set(eyeK*(1+Math.max(0,eyeWK-1)*.45),eyeK,1);g2.add(em_);hc.add(g2);eyeG.push(g2);
+        // 目の光（キャッチライト）：瞳の左上に小さな白い点。目が生き生きとして、やさしい印象になる（まぶたを閉じると隠れる）
+        {let r=0;for(let i=0;i<p.count;i++)if(Math.sign(p.getX(i))===s)r=Math.max(r,Math.abs(p.getZ(i)-cz));r*=eyeK;
+          const cl=new THREE.Mesh(new THREE.CircleGeometry(r*.065,14),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.92,depthWrite:false}));
+          const ox=.1*r,oy=.13*r;cl.position.set(cx+ox,cy+oy,cz+Math.sqrt(Math.max(0,r*r-ox*ox-oy*oy))+r*.03);cl.renderOrder=4;hc.add(cl);(hc.userData.catch||(hc.userData.catch=[])).push(cl)}}}
+  if(M_.proxies.teeth&&c.exp==='grin'){const f=fit('teeth');
     // 歯並びをそろえる：表情や顔の調整で歯が1本ずつ歪まないよう、元の整った歯列の形のまま、上あご・下あごごとに位置と大きさだけを合わせる
     {const e=M_.proxies.teeth,V0=arr('V'),fi=f.fi,fw=f.fw,fo=arr('teeth_fo'),n=f.n,p=f.ge.attributes.position,N0=new Float32Array(n*3);
       const sc=ax=>{const q=e.scale[ax];if(!q)return .1;const k='xyz'.indexOf(ax);return Math.abs(V0[q[0]*3+k]-V0[q[1]*3+k])/q[2]},S3=[sc('x'),sc('y'),sc('z')];
@@ -445,9 +284,10 @@ MH.build=function(c,opt){
           hc.add(new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:'#e4dccb',roughness:.3,side:THREE.DoubleSide})))}}
       p.needsUpdate=true;f.ge.computeVertexNormals()}
     {const p=f.ge.attributes.position;let z0=1e9,z1=-1e9,xm=0;for(let i=0;i<p.count;i++){z0=Math.min(z0,p.getZ(i));z1=Math.max(z1,p.getZ(i));xm=Math.max(xm,Math.abs(p.getX(i)))}
-      const col=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const d=(p.getZ(i)-z0)/(z1-z0||1),side=1-Math.abs(p.getX(i))/(xm||1);const u=clamp((d-.45)/.5,0,1),k=.3+.7*u*u*(3-2*u)*(.85+.15*side);col[i*3]=k;col[i*3+1]=k*.98;col[i*3+2]=k*.95}
+      const col=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const d=(p.getZ(i)-z0)/(z1-z0||1),side=1-Math.abs(p.getX(i))/(xm||1);const u=clamp((d-.45)/.5,0,1),k=.55+.45*u*u*(3-2*u)*(.85+.15*side);col[i*3]=k;col[i*3+1]=k*.9;col[i*3+2]=k*.9}
       f.ge.setAttribute('color',new THREE.BufferAttribute(col,3));hc.add(new THREE.Mesh(f.ge,new THREE.MeshStandardMaterial({map:tex('teeth.png'),vertexColors:true,color:'#fff8ee',roughness:.22,side:THREE.DoubleSide})))}
-    if(c.exp==='smile'){const p=f.ge.attributes.position;let cx=0,cy=0,cz=0;for(let i=0;i<p.count;i++){cx+=p.getX(i);cy+=p.getY(i);cz+=p.getZ(i)}cx/=p.count;cy/=p.count;cz/=p.count;const bk=new THREE.Mesh(new THREE.SphereGeometry(.02,12,10),new THREE.MeshStandardMaterial({color:'#1c0a0c',roughness:.8}));bk.position.set(cx,cy,cz-.012);hc.add(bk)}}
+    // 口の奥：桃色の玉（舌・上あごの色）で、開いた口の中を黒くしない
+    if(c.exp==='grin'){const p=f.ge.attributes.position;let cx=0,cy=0,cz=0;for(let i=0;i<p.count;i++){cx+=p.getX(i);cy+=p.getY(i);cz+=p.getZ(i)}cx/=p.count;cy/=p.count;cz/=p.count;const bk=new THREE.Mesh(new THREE.SphereGeometry(.02,12,10),new THREE.MeshStandardMaterial({color:'#c8707a',emissive:'#4a1c22',roughness:.6}));bk.position.set(cx,cy,cz-.012);hc.add(bk)}}
   const hairDark=new THREE.Color(sen&&false?'#888':c.hairC).multiplyScalar(.55);
   // 眉の高さ：皮膚は動かさず、眉毛のパーツだけを額の曲面に沿って上下させる
   const browShift=ge=>{const bh=c.browH||0,ba=(c.browA||0)*.3;if(!bh&&!ba)return;const d=bh>0?bh*.017:bh*.007,cell=.006,fm=new Map();
@@ -457,17 +297,10 @@ MH.build=function(c,opt){
     for(let i=0;i<p.count;i++){const s=Math.sign(p.getX(i))||1,cx=cen[s][0],cy=cen[s][1],th=ba*s,dx=p.getX(i)-cx,dy=p.getY(i)-cy,nx=cx+dx*Math.cos(th)-dy*Math.sin(th),ny=cy+dx*Math.sin(th)+dy*Math.cos(th)+d;
       const z0=front(p.getX(i)+hcW.x,p.getY(i)+hcW.y),z1=front(nx+hcW.x,ny+hcW.y);p.setX(i,nx);p.setY(i,ny);if(z0!==null&&z1!==null)p.setZ(i,p.getZ(i)+(z1-z0))}
     p.needsUpdate=true;ge.computeVertexNormals()};
-  if(!(c.faceRef&&!m&&!kid)){const f=fit(m?'brow2':'brow1');browShift(f.ge);hc.add(new THREE.Mesh(f.ge,new THREE.MeshStandardMaterial({map:tex((m?'brow2':'brow1')+'.png'),color:hairDark.clone().addScalar(.25),transparent:true,alphaTest:.12,roughness:.8,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})))}
+  {const f=fit(m?'brow2':'brow1');browShift(f.ge);hc.add(new THREE.Mesh(f.ge,new THREE.MeshStandardMaterial({map:tex((m?'brow2':'brow1')+'.png'),color:hairDark.clone().addScalar(.25),transparent:true,alphaTest:.12,roughness:.8,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})))}
   let lash=null;{const f=fit('lash');
-    if(c.faceRef&&!m&&!kid&&eyeG.length){const p=f.ge.attributes.position,ix=f.ge.index.array,keep=[],mo=f.mo;   // 写真に合わせ、下まつげは無くし、上まつげは少し長めに
-      for(const eg of eyeG){const ex=eg.position.x,ey=eg.position.y,ez=eg.position.z;let rm=1e9;const ids=[];for(let i=0;i<p.count;i++)if(Math.sign(p.getX(i))===Math.sign(ex)){ids.push(i);rm=Math.min(rm,Math.hypot(p.getX(i)-ex,p.getY(i)-ey,p.getZ(i)-ez))}
-        for(const i of ids){const dx=p.getX(i)-ex,dy=p.getY(i)-ey,dz=p.getZ(i)-ez,r=Math.hypot(dx,dy,dz),k=(rm+(r-rm)*1.12)/r;p.setXYZ(i,ex+dx*k,ey+dy*k,ez+dz*k)}}
-      // 上まつげを上向きにカール：毛先ほど（目の中心から遠いほど）上へ持ち上げ、少し奥へ寝かせる
-      for(const eg of eyeG){const ex=eg.position.x,ey=eg.position.y,ez=eg.position.z;let r0=1e9,r1=0;const ids=[];for(let i=0;i<p.count;i++)if(Math.sign(p.getX(i))===Math.sign(ex)&&p.getY(i)>ey-.0012){const r=Math.hypot(p.getX(i)-ex,p.getY(i)-ey,p.getZ(i)-ez);ids.push([i,r]);r0=Math.min(r0,r);r1=Math.max(r1,r)}
-        const L=r1-r0;if(L<=0)continue;for(const[i,r]of ids){const t=(r-r0)/L,k=t*t;p.setY(i,p.getY(i)+L*REFP.LCURL*k);p.setZ(i,p.getZ(i)-L*REFP.LCURL*.45*k)}}
-      const yc=eyeG[0].position.y;for(let t=0;t<ix.length;t+=3){const y=(p.getY(ix[t])+p.getY(ix[t+1])+p.getY(ix[t+2]))/3;if(y>yc-.0012)keep.push(ix[t],ix[t+1],ix[t+2])}f.ge.setIndex(keep)}
-f.ge.morphAttributes.position=[new THREE.BufferAttribute(f.mo,3)];f.ge.morphTargetsRelative=true;lash=new THREE.Mesh(f.ge,new THREE.MeshStandardMaterial({map:tex((c.faceRef&&!m&&!kid)?'lash_fine.png':'lash.png'),transparent:true,alphaTest:.1,roughness:.8,side:THREE.DoubleSide,depthWrite:false}));lash.visible=!m||true;hc.add(lash)}
-  if(c.faceRef&&!m&&!kid&&lash)lash.material.color.set('#110b09');   // まつ毛を濃くして目のきわをはっきり
+    
+f.ge.morphAttributes.position=[new THREE.BufferAttribute(f.mo,3)];f.ge.morphTargetsRelative=true;lash=new THREE.Mesh(f.ge,new THREE.MeshStandardMaterial({map:tex('lash.png'),transparent:true,alphaTest:.1,roughness:.8,side:THREE.DoubleSide,depthWrite:false}));lash.visible=!m||true;hc.add(lash)}
   const HATS={knit:'a_beanie',cap:'a_newsboy',straw:'a_cloche',fedora:'a_fedora'};
   const hatKey=HATS[c.acc]&&M_.proxies[HATS[c.acc]]?HATS[c.acc]:null;let hatF=null,hatS=null;
   if(hatKey){hatF=fit(hatKey);const NA=48,NE=24,hb=new Float32Array(NA*NE),hp=hatF.ge.attributes.position.array,T2=Math.PI*2;
@@ -479,29 +312,8 @@ f.ge.morphAttributes.position=[new THREE.BufferAttribute(f.mo,3)];f.ge.morphTarg
     {const c2=hb.slice();for(let e=0;e<NE;e++)for(let a=0;a<NA;a++){if(!c2[e*NA+a])continue;let mn=0;for(let de=-1;de<=1;de++)for(let da=-1;da<=1;da++){const ee=e+de;if(ee<0||ee>=NE)continue;const v=c2[ee*NA+(a+da+NA)%NA];if(v&&(!mn||v<mn))mn=v}hb[e*NA+a]=mn}}
     const sk=new Float32Array(NA*NE);for(let v=0;v<NV;v++){if(!inBody[v]||hw[v]<.9)continue;const dx=P[v*3]-hcW.x,dy=P[v*3+1]-hcW.y,dz=P[v*3+2]-hcW.z,r=Math.hypot(dx,dy,dz);if(r<1e-4)continue;const a=Math.floor(((Math.atan2(dx,dz)/T2+1)%1)*NA)%NA,e=clamp(Math.floor((Math.asin(dy/r)/Math.PI+.5)*NE),0,NE-1);if(r>sk[e*NA+a])sk[e*NA+a]=r}
     hatS=(x,y,z)=>{const r=Math.hypot(x,y,z);if(r<1e-4)return 0;const a=Math.floor(((Math.atan2(x,z)/T2+1)%1)*NA)%NA,e=clamp(Math.floor((Math.asin(y/r)/Math.PI+.5)*NE),0,NE-1),h=hb[e*NA+a];if(!h)return 0;const s=sk[e*NA+a];if(s&&h-s>.03)return 0;return s?Math.min(h-.007,s+.003):h-.007}}
-  let hairPos=null;{const hk='hair_'+(HAIRMAP[c.hair]||HAIRMAP.bob)[m?1:0],e=M_.proxies[hk];const f=fit(hk);hairPos=f.ge.attributes.position.array;
-    if(c.faceRef&&!m&&!kid&&eyeG.length&&!c._noh){   // 写真の髪のシルエット（正面）に合わせる：てっぺんを丸く低く、上は広く、下はまっすぐ落ちるように
-      const ht=Math.abs(eyeG[0].position.x),yE=eyeG[0].position.y,n=hairPos.length/3,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-      let tp=0;for(let i=0;i<n;i++)tp=Math.max(tp,(hairPos[i*3+1]-yE)/ht);let sk=0;for(let v=0;v<NV;v++)if(inBody[v]&&hw[v]>.9)sk=Math.max(sk,(P[v*3+1]-hcW.y-yE)/ht);const HT=Math.max(3.78,sk+.5);   // 頭頂（地肌）より必ず上に
-      if(tp>HT){const k=(HT-2.9)/(tp-2.9);for(let i=0;i<n;i++){const d=(hairPos[i*3+1]-yE)/ht;if(d>2.9)hairPos[i*3+1]=yE+(2.9+(d-2.9)*k)*ht}}
-      const WP=[[-3.7,.6],[-3.6,.94],[-3.4,1.29],[-3.2,1.57],[-3,1.79],[-2.6,2.14],[-2.2,2.38],[-1.8,2.55],[-1.4,2.7],[-1,2.85],[-.5,2.93],[0,3],[.5,3.08],[1,3.13],[1.5,3.17],[2,3.2],[2.5,3.25],[3,3.3],[3.5,3.38],[4,3.42],[4.6,3.44],[5.5,3.5],[7,3.6],[9,3.7]];
-      const skw=new Float32Array(WP.length);for(let v=0;v<NV;v++){if(!inBody[v]||hw[v]<.5)continue;const d=(yE-(P[v*3+1]-hcW.y))/ht,ax=Math.abs(P[v*3]-hcW.x);for(let k=0;k<WP.length;k++)if(Math.abs(d-WP[k][0])<.3&&ax>skw[k])skw[k]=ax}   // 頭の地肌の幅（髪はこれより外に）
-      for(let pass=0;pass<3;pass++){const wm=new Float32Array(WP.length);for(let i=0;i<n;i++){const d=(yE-hairPos[i*3+1])/ht,ax=Math.abs(hairPos[i*3]);for(let k=0;k<WP.length;k++)if(Math.abs(d-WP[k][0])<(k>20?.7:.3)&&ax>wm[k])wm[k]=ax}
-        const s0=WP.map((t,k)=>wm[k]?clamp(Math.max(t[1]*ht,skw[k]+.3*ht)/wm[k],.78,1.2):1),sc=s0.map((q,k)=>(s0[Math.max(0,k-1)]+2*q+s0[Math.min(s0.length-1,k+1)])/4),at=(A,d)=>{if(d<=WP[0][0])return A[0];for(let k=0;k<WP.length-1;k++)if(d<=WP[k+1][0]){const t=(d-WP[k][0])/(WP[k+1][0]-WP[k][0]);return A[k]+(A[k+1]-A[k])*t}return A[WP.length-1]};
-        for(let i=0;i<n;i++){const d=(yE-hairPos[i*3+1])/ht,xm=at(wm,d)||1,o=ss(.3,.8,Math.abs(hairPos[i*3])/xm);hairPos[i*3]*=1+(at(sc,d)-1)*o}}
-      {// 顔まわり：前側のサイドの髪を内側へ寄せ、頬の横〜あごの線に沿わせる（写真では髪が頬のふちと耳をかくしている）
-        const zF=eyeG[0].position.z+ht*.49,XI=[[-1.4,1.8],[-.8,1.93],[0,2.03],[1,2.02],[1.8,1.9],[2.4,1.7],[3,1.45],[4,1.36],[5,1.42],[6.5,1.7]],xi=d=>{if(d<=XI[0][0])return XI[0][1];for(let k=0;k<XI.length-1;k++)if(d<=XI[k+1][0]){const t=(d-XI[k][0])/(XI[k+1][0]-XI[k][0]);return XI[k][1]+(XI[k+1][1]-XI[k][1])*t}return XI[XI.length-1][1]};
-        const NB=40,B0=-1.6,B1=6.6,wi=new Float32Array(NB+1).fill(1e9),wo=new Float32Array(NB+1),bi=d=>clamp(Math.round((d-B0)/(B1-B0)*NB),0,NB);
-        for(let i=0;i<n;i++){const d=(yE-hairPos[i*3+1])/ht;if(d<B0||d>B1)continue;const z=(hairPos[i*3+2]-zF)/ht,ax=Math.abs(hairPos[i*3])/ht,b=bi(d);if(ax>wo[b])wo[b]=ax;if(z>-3.3&&ax<wi[b])wi[b]=ax}
-        for(let it=0;it<2;it++){const a=wi.slice(),o=wo.slice();for(let b=1;b<NB;b++){wi[b]=Math.min(a[b-1],a[b],a[b+1]);wo[b]=Math.max(o[b-1],o[b],o[b+1])}}
-        const cell=.004,fm=new Map();for(let v=0;v<NV;v++){if(!inBody[v]||P[v*3+1]<yE+hcW.y-7*ht)continue;const k=Math.round(P[v*3]/cell)+','+Math.round(P[v*3+1]/cell),z=fm.get(k);if(z===undefined||P[v*3+2]>z)fm.set(k,P[v*3+2])}
-        const surf=(x,y)=>{let q0=-1e9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const q=fm.get((Math.round(x/cell)+a)+','+(Math.round(y/cell)+b));if(q!==undefined&&q>q0)q0=q}return q0};
-        for(let i=0;i<n;i++){const y=hairPos[i*3+1],d=(yE-y)/ht;if(d<B0||d>B1)continue;const z=(hairPos[i*3+2]-zF)/ht,x=hairPos[i*3],ax=Math.abs(x)/ht,b=bi(d),a0=wi[b],a1=wo[b];if(a0>1e8||a1<=a0+.05)continue;
-          const wgt=ss(-1.5,-.7,d)*(1-ss(1.9,2.9,d))*ss(-4.1,-3.2,z),t0=xi(d);if(wgt<=0||t0>=a0)continue;const na=t0+(ax-a0)*(a1-t0)/(a1-a0),nx=Math.sign(x)*(ax+(na-ax)*wgt)*ht;hairPos[i*3]=nx;
-          const sz=surf(nx+hcW.x,y+hcW.y)-hcW.z;if(sz>-1e8&&hairPos[i*3+2]<sz+.005)hairPos[i*3+2]+=(sz+.005-hairPos[i*3+2])*wgt}}
-      {// あご下の髪：首の側へ寄せ、毛先に向けてすぼめる（横から見て角ばらないように）
-        const zF=eyeG[0].position.z+ht*.49;for(let i=0;i<n;i++){const d=(yE-hairPos[i*3+1])/ht;if(d<2.4)continue;const z=(hairPos[i*3+2]-zF)/ht,t=ss(2.4,4.2,d)*ss(-3.6,-1.8,z);if(t<=0)continue;const zc=-3.4;hairPos[i*3+2]=zF+(zc+(z-zc)*(1-.35*t))*ht}}
-      f.ge.attributes.position.needsUpdate=true;f.ge.computeVertexNormals()}
+  let hairPos=null;const mkHair=(hk,filt)=>{const e=M_.proxies[hk];const f=fit(hk);if(filt&&!filt(f.ge))return;const hairPos=f.ge.attributes.position.array;hairAll.push(hairPos);
+    
     if(hatS){for(let i=0;i<hairPos.length;i+=3){const lim=hatS(hairPos[i],hairPos[i+1],hairPos[i+2]);if(lim){const r=Math.hypot(hairPos[i],hairPos[i+1],hairPos[i+2]),mx=lim;if(r>mx){const k=mx/r;hairPos[i]*=k;hairPos[i+1]*=k;hairPos[i+2]*=k}}}f.ge.computeVertexNormals()}
     // 頭の中心から外向きのなめらかな法線＋毛束の凹凸（法線マップ）で、板の塊ではなく髪の流れとして光らせる
     {const p=f.ge.attributes.position,nn=f.ge.attributes.normal,v=new THREE.Vector3(),w=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.y+=rh*.25;v.normalize();w.fromBufferAttribute(nn,i);if(w.dot(v)<0)w.negate();v.multiplyScalar(.7).addScaledVector(w,.3).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
@@ -532,7 +344,14 @@ if(!(gl_FragColor.r==gl_FragColor.r&&gl_FragColor.g==gl_FragColor.g&&gl_FragColo
     const h2=new THREE.Mesh(f.ge,softHair(.75,'hairthin6s'));h2.renderOrder=2;hc.add(h2);
     // 外側の薄い毛のレイヤー：法線方向へ数mm浮かせ（頭頂ほど多く）、ヘルメットのような一枚感をなくす
     if(!hatKey){const g2=f.ge.clone(),p2=g2.attributes.position,n2=g2.attributes.normal;for(let i=0;i<p2.count;i++){const ny=n2.getY(i),o=.004+.004*Math.max(0,ny);p2.setXYZ(i,p2.getX(i)+n2.getX(i)*o,p2.getY(i)+n2.getY(i)*o,p2.getZ(i)+n2.getZ(i)*o)}
-      const h3=new THREE.Mesh(g2,softHair(.3,'hairthin6o'));h3.renderOrder=3;hc.add(h3)}}
+      const h3=new THREE.Mesh(g2,softHair(.3,'hairthin6o'));h3.renderOrder=3;hc.add(h3)}};
+  const hairAll=[];{const HM=HAIRMAP[c.hair]||HAIRMAP.bob;const cut=!m&&HM[4]&&eyeG.length?HM[4]:0;mkHair('hair_'+HM[m?1:0],cut?ge=>{   // ミディアム：あごより下の毛先を縮めて、肩につく長さにする
+      const p=ge.attributes.position,ht=Math.abs(eyeG[0].position.x),yC=eyeG[0].position.y-4.2*ht;for(let i=0;i<p.count;i++){const y=p.getY(i);if(y<yC){const d=yC-y;p.setY(i,yC-d*cut-d*d*.0)}}ge.computeVertexNormals();return true}:null);
+    // 前髪：別の髪型の前髪部分だけを切り出して重ねる（額の前・眉の上〜目のあたり）
+    if(HM[2]&&!m&&eyeG.length){const ht=Math.abs(eyeG[0].position.x),yE=eyeG[0].position.y,zF=eyeG[0].position.z;
+      mkHair('hair_'+HM[2],ge=>{const p=ge.attributes.position,ix=ge.index.array,keep=[];const ok=i=>{const x=p.getX(i),y=p.getY(i),z=p.getZ(i);return z>zF-1.3*ht&&y>yE+(HM[3]??.15)*ht&&Math.abs(x)<2.3*ht};
+        for(let t=0;t<ix.length;t+=3)if(ok(ix[t])&&ok(ix[t+1])&&ok(ix[t+2]))keep.push(ix[t],ix[t+1],ix[t+2]);if(!keep.length)return false;ge.setIndex(keep);ge.computeVertexNormals();return true})}
+    hairPos=hairAll.length?(hairAll.length===1?hairAll[0]:Float32Array.from(hairAll.flatMap(a=>Array.from(a)))):null}
   // ---------- 7. procedural extras (shoes, skirt / robe, scarf, hats, glasses) ----------
   const std=(col,o={})=>new THREE.MeshStandardMaterial({color:col,roughness:.85,...o});
   const ring=(y,tol,pred)=>{let rx=0,rf=0,rb=0;for(let v=0;v<NV;v++)if(pred(v)&&Math.abs(P[v*3+1]-y)<tol){rx=Math.max(rx,Math.abs(P[v*3]));rf=Math.max(rf,P[v*3+2]);rb=Math.max(rb,-P[v*3+2])}return{rx,rz:(rf+rb)/2,zc:(rf-rb)/2,rf,rb}};
@@ -568,10 +387,10 @@ if(!(gl_FragColor.r==gl_FragColor.r&&gl_FragColor.g==gl_FragColor.g&&gl_FragColo
     const nm=ge.attributes.normal;for(let r=0;r<nr;r++){const a=r*(NA+1),b2=a+NA,x=nm.getX(a)+nm.getX(b2),y=nm.getY(a)+nm.getY(b2),z=nm.getZ(a)+nm.getZ(b2),l=Math.hypot(x,y,z)||1;nm.setXYZ(a,x/l,y/l,z/l);nm.setXYZ(b2,x/l,y/l,z/l)}return ge};
   const mesh=(ge,mat,par)=>{const k=new THREE.Mesh(ge,mat);k.castShadow=true;par.add(k);return k};
   // 口紅：肌の画像のうち「唇の赤み」がある画素だけに色をのせる（唇の輪郭どおりに塗り分け）
-  const LIPON=c.lipC&&c.lipC!=='none',GLOSS=c.faceRef&&!m&&!kid;   // 写真の女性：口紅なしでも唇にツヤ
+  const LIPON=c.lipC&&c.lipC!=='none',GLOSS=false;
   if((LIPON||GLOSS)&&M_.arr.S_lipfull_i){const ix=arr('S_lipfull_i'),d=arr('S_lipfull_d'),mag=new Float32Array(NV);let mx=0;for(let j=0;j<ix.length;j++){const g2=Math.hypot(d[j*3],d[j*3+1],d[j*3+2]);mag[ix[j]]=g2;if(g2>mx)mx=g2}
     let u0=1,v0=1,u1=0,v1=0;for(let r=0;r<nR;r++)if(mag[bmap[r]]>mx*.5){const u=buv[r*2],v=buv[r*2+1];if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v}
-    const U={lipK:{value:LIPON?.88:0},lipT:{value:new THREE.Vector2(LIPON?.47:.6,LIPON?.55:.7)},lipR:{value:GLOSS?REFP.LIPR:.3},lipC:{value:new THREE.Color(LIPON?c.lipC:'#000')},lipBox:{value:new THREE.Vector4(u0-.006,v0-.004,u1+.006,v1+.004)}};if(typeof window!=='undefined')window.__lipBox=[u0,v0,u1,v1];
+    const U={lipK:{value:LIPON?.88:0},lipT:{value:new THREE.Vector2(LIPON?.47:.6,LIPON?.55:.7)},lipR:{value:.3},lipC:{value:new THREE.Color(LIPON?c.lipC:'#000')},lipBox:{value:new THREE.Vector4(u0-.006,v0-.004,u1+.006,v1+.004)}};if(typeof window!=='undefined')window.__lipBox=[u0,v0,u1,v1];
     skinMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 lipC;uniform vec4 lipBox;uniform float lipK;uniform vec2 lipT;uniform float lipR;float lipM=0.;')
         .replace('#include <map_fragment>',`#include <map_fragment>
@@ -580,6 +399,22 @@ if(!(gl_FragColor.r==gl_FragColor.r&&gl_FragColor.g==gl_FragColor.g&&gl_FragColo
          diffuseColor.rgb=mix(diffuseColor.rgb,lipC*(.45+1.9*lum),lipM*lipK);}`)
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,lipR,lipM);')};
     skinMat.customProgramCacheKey=()=>'lipstick2'}
+  // 口の中（肌テクスチャの「口の中」の区画）を桃色に：開いた口の奥が黒く沈まないよう、少し自分で光らせる
+  {const prev=skinMat.onBeforeCompile,pk=skinMat.customProgramCacheKey();skinMat.onBeforeCompile=(sh,r)=>{prev.call(skinMat,sh,r);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    {float mb=smoothstep(.755,.762,vMapUv.x)*smoothstep(.927,.92,vMapUv.x)*smoothstep(.008,.014,vMapUv.y)*smoothstep(.14,.134,vMapUv.y);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.45,.5),mb*.9);totalEmissiveRadiance+=vec3(.28,.1,.12)*mb;}`)};skinMat.customProgramCacheKey=()=>pk+'|mouthpink'}
+  // 頬のほんのりした赤みと、顔の肌のなめらかさ：頂点ごとに「赤み」「なめらかさ」の重みを持たせ、肌の色の計算で使う
+  if(eyeG.length===2&&!m){const ht=Math.abs(eyeG[0].position.x),ey=hcW.y+eyeG[0].position.y,ez=hcW.z+eyeG[0].position.z,fx=new Float32Array(nR*2);
+    for(let r=0;r<nR;r++){const v=bmap[r];if(hw[v]<.3)continue;const x=P[v*3],y=P[v*3+1],z=P[v*3+2];if(z<ez-3.2*ht)continue;
+      const dx=Math.abs(x-hcW.x)-1.25*ht,dy=y-(ey-1.45*ht),dz=z-(ez-.4*ht);fx[r*2]=Math.exp(-(dx*dx+dy*dy*1.4+dz*dz*.6)/(ht*ht*.75))*(kid?1.2:1);
+      fx[r*2+1]=Math.min(1,hw[v])*Math.min(1,Math.max(0,(z-(ez-3.2*ht))/(1.5*ht)))}
+    const at=new THREE.BufferAttribute(fx,2);for(const k of skinned)if(k.material===skinMat&&k.geometry.attributes.position.count===nR)k.geometry.setAttribute('fx',at);
+    const prev=skinMat.onBeforeCompile,pk=skinMat.customProgramCacheKey();skinMat.onBeforeCompile=(sh,r)=>{prev.call(skinMat,sh,r);
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fx;varying vec2 vFx;').replace('#include <uv_vertex>','#include <uv_vertex>\nvFx=fx;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vFx;').replace('#include <map_fragment>',`#include <map_fragment>
+      {vec4 sb=texture2D(map,vMapUv,2.2);diffuseColor.rgb*=mix(vec3(1.),sb.rgb/max(sampledDiffuseColor.rgb,vec3(.03)),.55*vFx.y);
+       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,.8,.82),.5*vFx.x);}`)};skinMat.customProgramCacheKey=()=>pk+'|cheek1'}
   const headR=dirWrap(hcW);
   if(hairPos){ // 生え際：髪に覆われた頭皮に髪色をにじませ、額に向かってなだらかに消す
     const NA=48,NE=24,hb=new Float32Array(NA*NE);for(let i=0;i<hairPos.length;i+=3){const dx=hairPos[i],dy=hairPos[i+1],dz=hairPos[i+2],r=Math.hypot(dx,dy,dz);if(r<1e-4||r>.3)continue;const a=Math.floor(((Math.atan2(dx,dz)/TAU+1)%1)*NA)%NA,e=clamp(Math.floor((Math.asin(dy/r)/Math.PI+.5)*NE),0,NE-1);if(r>hb[e*NA+a])hb[e*NA+a]=r}
@@ -636,7 +471,7 @@ if(!(gl_FragColor.r==gl_FragColor.r&&gl_FragColor.g==gl_FragColor.g&&gl_FragColo
   for(const S of['L','R'])for(const n of['fg','fq','tb','to']){J[n+S]=new THREE.Object3D()}
   J.tails=[];J.headM={material:{}};J.faceO=J.faceC=null;
   // まばたき＋視線：頭の向きに合わせて眼球が少し先行して動き、ときどき細かく視線が揺れる
-  let bl=0,ey=0,ep=0,sy=0,sp=0,st_=1;const XR=c.faceRef?[0,.45]:c.exp==='smile'?[-.55,.7]:c.exp==='cool'?[-.2,.75]:[-.35,.9];/* 写真の女性：口をすぼめる向き（マイナス）は使わず、ほほえむ向きだけ */let gp=0,xs=0,xt=0,xT=1,sq=0,sqt=0,tl=0,tlt=0;
+  let bl=0,ey=0,ep=0,sy=0,sp=0,st_=1;const XR=false?[0,.45]:(c.exp==='smile'||c.exp==='grin')?[-.55,.7]:c.exp==='cool'?[-.2,.75]:[-.35,.9];/* 写真の女性：口をすぼめる向き（マイナス）は使わず、ほほえむ向きだけ */let gp=0,xs=0,xt=0,xT=1,sq=0,sqt=0,tl=0,tlt=0;
   const setBlink=function(closed,dt){bl+=((closed?1:0)-bl)*Math.min(1,dt*30);
     // 表情をゆっくり変化させる：口もとのほほえみの強さ、目の細め具合、首のわずかなかしげ
     xT-=dt;if(xT<0){xT=2.5+Math.random()*4.5;const r=Math.random();xt=r<.3?0:XR[0]+(XR[1]-XR[0])*Math.random();sqt=xt>.35?.1+Math.random()*.1:Math.random()<.25?.1:0;tlt=(Math.random()-.5)*.09}

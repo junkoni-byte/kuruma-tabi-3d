@@ -40,19 +40,22 @@ body.touch .tc{display:block}
 .ped.dn{background:var(--ac);color:#2a1a00}
 #runB{position:absolute;right:16px;bottom:110px;width:80px;height:60px}
 /* creator */
-#cr{position:fixed;left:0;top:0;bottom:0;width:min(400px,100vw);overflow-y:auto;z-index:20;padding:12px 12px 90px;background:linear-gradient(90deg,rgba(18,22,30,.86),rgba(18,22,30,.7));-webkit-overflow-scrolling:touch;touch-action:pan-y}
-#cr h2{margin:2px 0 4px;font-size:20px}#cr .lead{font-size:12px;opacity:.8;margin-bottom:8px}
-.row{margin:9px 0}.row>label{display:block;font-size:13px;opacity:.85;margin-bottom:4px}
-.seg{display:flex;flex-wrap:wrap;gap:5px}.seg button{font-size:13px;padding:5px 9px}
-.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sw b{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;display:inline-block}.sw b.on{border-color:#fff;box-shadow:0 0 0 2px var(--ac)}
-.sw input{width:30px;height:28px;border:none;background:none;padding:0}
+#cr{position:fixed;left:12px;bottom:12px;width:min(470px,calc(100vw - 24px));max-height:41vh;display:flex;flex-direction:column;z-index:20;padding:8px 10px 6px;border-radius:14px;background:rgba(18,22,30,.84);border:1px solid rgba(255,255,255,.12)}
+#crHead,#crTabs{flex-shrink:0}#crHead{display:flex;align-items:center;gap:6px;margin-bottom:6px}#crHead b{flex:1;font-size:15px;white-space:nowrap}#crHead button{font-size:12px;padding:5px 10px}#crGo{background:var(--ac)!important;color:#2a1a00!important;font-weight:bold}
+#crTabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,.12);scrollbar-width:none}#crTabs::-webkit-scrollbar{display:none}
+#crTabs button{flex:0 0 auto;font-size:12px;padding:4px 10px;border-radius:14px}
+#crBody{overflow-y:auto;flex:1;min-height:0;padding-top:2px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#cr .row{margin:6px 0;display:grid;grid-template-columns:86px 1fr;align-items:center;gap:6px}#cr .row>label{font-size:12px;opacity:.85;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{font-size:12px;padding:4px 8px}
+.sw{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.sw b{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;display:inline-block}.sw b.on{border-color:#fff;box-shadow:0 0 0 2px var(--ac)}
+.sw input{width:26px;height:24px;border:none;background:none;padding:0}
 input[type=range]{width:100%}
-#crBar{position:fixed;left:0;bottom:0;width:min(400px,100vw);padding:10px 12px;display:flex;gap:8px;z-index:21;background:rgba(18,22,30,.92)}
-#crBar button{flex:1;padding:10px}#crGo{background:var(--ac)!important;color:#2a1a00!important;font-weight:bold}
-#crCam{position:fixed;right:12px;bottom:14px;z-index:21;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 420px)}
-#crCam button{background:var(--bg)}
-#crCam select{background:var(--bg);color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 8px;font:inherit}
-@media (max-width:760px){#cr{top:auto;height:52vh;width:100vw;padding-bottom:70px}#crBar{width:100vw}#crCam{top:10px;bottom:auto;right:8px;max-width:96vw}}
+.crS{display:flex;align-items:center;gap:5px;font-size:10px;opacity:.95}.crS span{opacity:.7;white-space:nowrap;min-width:26px}.crS span:last-child{text-align:right}.crS input{flex:1;min-width:0}
+#crNote{font-size:11px;opacity:.7;margin:4px 0}#crReset{font-size:11px;padding:3px 8px;margin:4px 0 2px}
+#crCam{position:fixed;right:12px;bottom:14px;z-index:21;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 510px)}
+#crCam button{background:var(--bg);font-size:12px;padding:5px 9px}#crCam button.on{background:var(--ac);color:#2a1a00;font-weight:bold}
+#crCam select{background:var(--bg);color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:4px 6px;font:inherit;font-size:12px}
+@media (max-width:760px){#cr{left:0;bottom:0;width:100vw;max-height:38vh;border-radius:14px 14px 0 0;padding:6px 8px 4px}#cr .row{grid-template-columns:72px 1fr}#crCam{top:8px;bottom:auto;left:8px;right:8px;max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}#crCam::-webkit-scrollbar{display:none}#crCam button,#crCam select{flex:0 0 auto}}
 #help{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:40}
 #help .pnl{max-width:560px;width:92vw;max-height:86vh;overflow:auto;font-size:14px;line-height:1.7;padding:16px 18px}
 #help h3{margin:4px 0 8px}#help kbd{display:inline-block;min-width:22px;text-align:center;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.2);font-family:inherit}
@@ -89,11 +92,10 @@ details.fold{margin:8px 0;padding:6px 10px;border-radius:10px;background:rgba(25
 </div>
 
 <div id="cr" class="hide">
-  <h2>旅人をつくろう</h2>
-  <div class="lead">ドラッグで回転・ホイールで拡大。選ぶとすぐに反映されます。</div>
+  <div id="crHead"><b>旅人をつくろう</b><button id="crRnd">おまかせ</button><button id="crGo">この姿で旅に出る</button></div>
+  <div id="crTabs"></div>
   <div id="crBody"></div>
 </div>
-<div id="crBar" class="hide"><button id="crRnd">おまかせ</button><button id="crGo">この姿で旅に出る</button></div>
 <div id="crCam" class="hide">
   <button data-z="1">全身</button><button data-z="0.45">顔アップ</button>
   <button data-p="idle" class="on">立つ</button><button data-p="walk">歩く</button><button data-p="run">走る</button><button data-p="wave">手を振る</button><button data-p="sit">座る</button>
@@ -116,7 +118,7 @@ details.fold{margin:8px 0;padding:6px 10px;border-radius:10px;background:rgba(25
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MH} from './human.js';import {AIM,AI_DEF} from './ai_model.js';window.__AIM=AIM;import {CARS} from './car.js';
+import {MH} from './human.js';import {CARS} from './car.js';
 window.__mod=true;
 const G=window.G={hooks:{},dyn:[],lock:false,paused:false,noFuel:false};
 
@@ -162,7 +164,7 @@ function tex(n,rx=1,ry=1,srgb=true){
 LM.onProgress=(u,a,b)=>{$('#lbar').style.width=(a/b*100)+'%'};
 let loaded=false;LM.onLoad=()=>{loaded=true;finishLoad()};
 LM.onError=u=>{$('#lmsg').textContent='一部の画像が読み込めませんでした（'+u+'）'};
-// 読み込み中は両モデルの完了を待って一度だけ作り直す。
+// 人物モデルの読み込みが終わったら一度だけ作り直す。
 // タイムアウトでタイトルを先に開いた場合は、遅れて届いたモデルも反映する。
 let pendingCharacter=false;
 function characterReady(){
@@ -171,10 +173,6 @@ function characterReady(){
 }
 LM.itemStart('mh');
 MH.load().then(characterReady).catch(e=>console.warn('mh',e)).finally(()=>LM.itemEnd('mh'));
-LM.itemStart('ai');
-AIM.load().then(()=>{
-  if(MH.ready&&SV.cfg.model==='hi3d')characterReady();
-}).catch(e=>console.warn('ai model',e)).finally(()=>LM.itemEnd('ai'));
 const GLB_OF={van:'shvan',euro:'van001',cab:'lct'};
 // 車は、選んでいる1台ぶんだけ読む（ほかの車は、選んだときに読む）
 LM.itemStart('car');CARS.meta(['shvan','lct','van001']).then(()=>CARS.load([GLB_OF[(SV.cfg&&SV.cfg.carT)||'van']||'shvan','props','traffic'])).then(()=>{applyCarData();applyCarData2();if(typeof carParts!=='undefined'&&carParts){carParts.type='';rebuildCar();setCarColor(SV.cfg.carC)}}).catch(e=>console.warn('car',e)).finally(()=>LM.itemEnd('car'));
@@ -794,11 +792,9 @@ function part(geo,mat,par,ol=0.006,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);
 function shade(hex,a){const c=new THREE.Color(hex);if(a<0)c.lerp(new THREE.Color('#000'),-a);else c.lerp(new THREE.Color('#fff'),a);return '#'+c.getHexString()}
 
 /* ============ character ============ */
-const AGE={kid:{n:'子ども',h:[1.22,1.25],t:5.6},teen:{n:'10代',h:[1.56,1.66],t:6.9},a20:{n:'20代',h:[1.59,1.72],t:7.3},mid:{n:'30〜40代',h:[1.58,1.71],t:7.3},sen:{n:'シニア',h:[1.53,1.65],t:7.0}};
+const AGE={kid:{n:'子ども',h:[1.22,1.25],t:5.6},teen:{n:'10代',h:[1.56,1.66],t:6.7},a20:{n:'20代',h:[1.59,1.72],t:7},mid:{n:'30〜40代',h:[1.58,1.71],t:7.1},sen:{n:'シニア',h:[1.53,1.65],t:7.0}};
 const BODY={slim:{n:'細身',w:.86,b:.9},std:{n:'標準',w:1,b:1},stur:{n:'がっしり',w:1.17,b:1.05},plump:{n:'ふくよか',w:1.2,b:1.42}};
-const HAIR={short:'ショート',bob:'ボブ',long:'ロング',pony:'ポニーテール',twin:'三つ編み',bun:'前下がりボブ',side:'ミディアムショート',buzz:'ベリーショート'};
-// 参考写真に寄せた女性（顔の比率・肌・前髪・服）。顔の写真は肌の素材 mh/skin_ref_female.jpg に焼き込み済み
-const REF_PRESET={"faceT": "egg", "eyeT": "almond", "eyeS": 0.3, "faceR": 0.3, "noseS": -0.25, "noseW": -0.05, "lipV": 0.7, "mouthW": 0, "hgt": 158, "age": "a20", "gender": "f", "body": "slim", "hair": "long", "hairC": "#1a1514", "skin": "#fde6d6", "eye": "#2a1d17", "exp": "normal", "outfit": "ref", "btm": "pants", "top": "#efe7da", "bottom": "#d3c9bd", "faceW": 0, "jawW": 0, "chinW": 0.1, "cheekB": 0, "chinH": 0, "lipC": "none", "faceRef": true, "eyeA": 0, "cheekV": 0.2, "cheekH": 0, "earP": 0.7, "browA": -0.2, "browH": 0, "ex": "#efe7da", "acc": "none"};
+const HAIR={bob:'ミディアム',short:'ショート',long:'ロング'};
 const OUTF={ref:'ブラウス＆パンツ',down:'ジャケット＆マフラー',casual:'Tシャツ＆ジーンズ',outdoor:'ジャケット',yukata:'浴衣',uniform:'きれいめ（茶靴）',suit:'スーツ・ブラウス',dress:'夏の軽装',jersey:'スポーツウェア'};
 // 選べる服（浴衣・きれいめ（茶靴）は選択肢から外す）
 const OUTF_SEL=Object.fromEntries(Object.entries(OUTF).filter(([k])=>k!=='yukata'&&k!=='uniform'));
@@ -806,10 +802,10 @@ const OPAL={ref:['#efe7da','#d3c9bd','#efe7da'],down:['#e9a23b','#4a5568','#c039
 const BTM={pants:'ロングパンツ',shorts:'ショートパンツ',skirt:'スカート'};
 const ACC={none:'なし'};   // 被り物（帽子）とメガネは外した
 const HATS=['knit','cap','straw','fedora','glasses'];
-const EXP={smile:'にっこり',normal:'ふつう',cool:'きりっ'};
+const EXP={smile:'ほほえみ',grin:'歯を見せて笑う',normal:'ふつう',cool:'きりっ'};
 const SW={hair:['#1d1a1f','#3b2a20','#6b4630','#a8743f','#e2c27a','#c9c9cf','#f0a6c0','#5b7fd6','#4f9a7a'],skin:['#fde6d6','#f6d7c3','#ecc3a3','#d9a47f','#b37b57'],eye:['#3a2a22','#7a4a2a','#5a7bd0','#3f9a7a','#a050c0','#c0393b'],
   cloth:['#f3efe6','#1d1d22','#3d5a80','#24365e','#2f6f5e','#8b7d5c','#c0392b','#f2a7b5','#f4c430','#7b5cc4','#e07a5f','#ffffff'],car:['#e9e4d8','#c9ced6','#8fc1e3','#9fd8c0','#f1d28a','#c8463d','#2b2f36']};
-const CFG_DEF={model:'hi3d',faceRef:false,earP:.7,hgt:0,eyeT:'round',faceT:'model',lipC:'#d0707c',eyeA:0,cheekB:0,cheekV:0,jawW:0,chinW:0,chinH:0,faceW:0,eyeS:.5,eyeW:0,faceR:.15,noseS:-.2,noseW:-.2,lipV:.2,mouthW:0,browA:-.2,browH:0,style:'mh',carT:'van',gender:'f',age:'a20',body:'std',tou:7.2,hair:'long',hairC:'#3b2a20',skin:'#fde6d6',eye:'#3a2a22',exp:'smile',outfit:'down',btm:'pants',top:'#e9a23b',bottom:'#4a5568',ex:'#c0392b',acc:'none',carC:'#e9e4d8'};
+const CFG_DEF={earP:.7,hgt:0,eyeT:'round',faceT:'model',lipC:'#d0707c',eyeA:0,cheekB:0,cheekV:0,jawW:0,chinW:0,chinH:0,faceW:0,eyeS:.62,eyeW:0,faceR:.3,noseS:-.2,noseW:-.2,lipV:.2,mouthW:0,browA:-.2,browH:0,style:'mh',carT:'van',gender:'f',age:'a20',body:'std',tou:7,hair:'long',hairC:'#3b2a20',skin:'#fde6d6',eye:'#3a2a22',exp:'smile',outfit:'down',btm:'pants',top:'#e9a23b',bottom:'#4a5568',ex:'#c0392b',acc:'none',carC:'#e9e4d8'};
 
 function faceTex(c,closed){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const g=cv.getContext('2d');
@@ -824,7 +820,7 @@ function faceTex(c,closed){
     // brows
     g.strokeStyle=sen?'#8a8580':line;g.lineWidth=m?8:4.5;g.beginPath();
     if(c.exp==='cool'){g.moveTo(x-s*ew*.7,ey-eh*.95);g.lineTo(x+s*ew*.9,ey-eh*1.15)}else{g.ellipse(x,ey-eh*.55,ew*.95,eh*.7,0,Math.PI*1.25,Math.PI*1.75)}g.stroke();
-    if(closed||(c.exp==='smile'&&false)){g.strokeStyle='#2a1a18';g.lineWidth=7;g.beginPath();g.ellipse(x,ey+eh*.05,ew*.8,eh*.35,0,Math.PI*1.1,Math.PI*1.9);g.stroke();continue}
+    if(closed||((c.exp==='smile'||c.exp==='grin')&&false)){g.strokeStyle='#2a1a18';g.lineWidth=7;g.beginPath();g.ellipse(x,ey+eh*.05,ew*.8,eh*.35,0,Math.PI*1.1,Math.PI*1.9);g.stroke();continue}
     g.fillStyle='#fff';g.beginPath();g.ellipse(x,ey,ew*.92,eh*.56,0,0,7);g.fill();
     const ir=g.createLinearGradient(0,ey-eh*.5,0,ey+eh*.5);ir.addColorStop(0,shade(c.eye,-.6));ir.addColorStop(.55,c.eye);ir.addColorStop(1,shade(c.eye,.5));
     g.save();g.beginPath();g.ellipse(x,ey,ew*.92,eh*.56,0,0,7);g.clip();
@@ -839,7 +835,7 @@ function faceTex(c,closed){
   // nose & mouth
   g.strokeStyle='rgba(140,80,70,.55)';g.lineWidth=3;g.beginPath();g.moveTo(cx+3,ey+eh*.7);g.lineTo(cx-2,ey+eh*.82);g.stroke();
   const my=ey+eh*1.2+(kid?-4:0);g.strokeStyle='#7a2f2a';g.lineWidth=4;g.beginPath();
-  if(c.exp==='smile'){g.arc(cx,my-6,m?12:9,Math.PI*.12,Math.PI*.88)}else if(c.exp==='cool'){g.moveTo(cx-10,my);g.lineTo(cx+10,my-1)}else{g.moveTo(cx-9,my);g.quadraticCurveTo(cx,my+4,cx+9,my)}g.stroke();
+  if((c.exp==='smile'||c.exp==='grin')){g.arc(cx,my-6,m?12:9,Math.PI*.12,Math.PI*.88)}else if(c.exp==='cool'){g.moveTo(cx-10,my);g.lineTo(cx+10,my-1)}else{g.moveTo(cx-9,my);g.quadraticCurveTo(cx,my+4,cx+9,my)}g.stroke();
   if(sen){g.strokeStyle='rgba(120,80,60,.35)';g.lineWidth=2.5;for(const s of[-1,1]){g.beginPath();g.moveTo(cx+s*28,ey+eh*.85);g.quadraticCurveTo(cx+s*36,my,cx+s*30,my+14);g.stroke()}}
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;return t}
 
@@ -868,7 +864,7 @@ function faceTexReal(c){const cv=document.createElement('canvas');cv.width=1024;
   g.lineCap='round';g.strokeStyle=sen?'#8f8a86':shade(c.hairC,-.35);
   for(const s of[-1,1]){const n=m?5:4;for(let k=0;k<n;k++){g.lineWidth=(m?5:3.2)*(1-k/n*.5);g.beginPath();g.moveTo(X(s*.16),Y(.06+k*.008));g.quadraticCurveTo(X(s*.33),Y(.115+k*.006+(c.exp==='cool'?.01:0)),X(s*.52),Y(.07-k*.004+(c.exp==='cool'?.03:0)));g.stroke()}}
   for(const s of[-1,1]){g.fillStyle='rgba(60,25,20,.55)';g.beginPath();g.ellipse(X(s*.075),Y(-.305),5,3,0,0,7);g.fill()}
-  const lip=new THREE.Color(c.skin).lerp(new THREE.Color('#b8484a'),m?.28:.6);g.fillStyle='#'+lip.getHexString();const w=m?.21:.18,my=-.52,up=c.exp==='smile'?.012:c.exp==='cool'?-.004:.004;
+  const lip=new THREE.Color(c.skin).lerp(new THREE.Color('#b8484a'),m?.28:.6);g.fillStyle='#'+lip.getHexString();const w=m?.21:.18,my=-.52,up=(c.exp==='smile'||c.exp==='grin')?.012:c.exp==='cool'?-.004:.004;
   g.beginPath();g.moveTo(X(-w),Y(my+up));g.quadraticCurveTo(X(-.05),Y(my+.045),X(0),Y(my+.03));g.quadraticCurveTo(X(.05),Y(my+.045),X(w),Y(my+up));g.quadraticCurveTo(X(0),Y(my-.065),X(-w),Y(my+up));g.fill();
   g.strokeStyle='rgba(90,30,30,.7)';g.lineWidth=2;g.beginPath();g.moveTo(X(-w),Y(my+up));g.quadraticCurveTo(X(0),Y(my-up*.6),X(w),Y(my+up));g.stroke();
   if(sen){g.strokeStyle='rgba(110,70,55,.4)';g.lineWidth=2;for(let k=0;k<3;k++){g.beginPath();g.moveTo(X(-.4),Y(.3+k*.08));g.quadraticCurveTo(X(0),Y(.33+k*.08),X(.4),Y(.3+k*.08));g.stroke()}
@@ -883,7 +879,7 @@ function patternTex(base,acc,kind){const cv=document.createElement('canvas');cv.
 let _ht;function hairTex(){if(_ht)return _ht;const cv=document.createElement('canvas');cv.width=8;cv.height=128;const g=cv.getContext('2d');g.fillStyle='#c4c4c4';g.fillRect(0,0,8,128);const gr=g.createLinearGradient(0,30,0,50);gr.addColorStop(0,'#c4c4c4');gr.addColorStop(.5,'#ffffff');gr.addColorStop(1,'#c4c4c4');g.fillStyle=gr;g.fillRect(0,30,8,20);_ht=new THREE.CanvasTexture(cv);_ht.colorSpace=THREE.SRGBColorSpace;return _ht}
 function buildChar(c){
   if(HATS.includes(c.acc))c={...c,acc:'none'};   // 以前の設定に帽子が残っていても、かぶらせない
-  if(c.style==='mh'&&MH.ready){try{if(c.model==='hi3d'&&AIM.ready){try{const ow=c.aiOutfit&&c.aiOutfit!=='own';return AIM.apply(MH.build({...c,gender:'f',age:'a20',faceRef:false,acc:'none',outfit:ow?c.aiOutfit:'casual'},{patternTex,shade,rigOnly:!ow}),{...AI_DEF,...c})}catch(e){console.error('ai model',e)}}return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
+  if(c.style==='mh'&&MH.ready){try{return MH.build(c,{patternTex,shade})}catch(e){console.error('mh build',e)}}
   REAL=c.style!=='anime';
   const m=c.gender==='m',ag=AGE[c.age],kid=c.age==='kid',sen=c.age==='sen',bt=BODY[c.body];
   const T=c.tou,H=ag.h[m?1:0]*(.8+.2*clamp((T-2.5)/4,0,1));
@@ -1507,9 +1503,9 @@ function buildVan(color,type='van'){
 /* ============ state ============ */
 const SAVEK='kurumatabi3d-v1';
 let SV={cfg:{...CFG_DEF},stamps:[],tod:1};
-try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');if(d&&d.cfg)SV={...SV,...d,cfg:{...CFG_DEF,...d.cfg}};if(!OUTF_SEL[SV.cfg.outfit])SV.cfg.outfit='casual';if(SV.cfg.aiOutfit&&SV.cfg.aiOutfit!=='own'&&!OUTF_SEL[SV.cfg.aiOutfit])SV.cfg.aiOutfit='own'}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');if(d&&d.cfg)SV={...SV,...d,cfg:{...CFG_DEF,...d.cfg}};if(!OUTF_SEL[SV.cfg.outfit])SV.cfg.outfit='casual';}catch(e){}
 if(!SV.mh1){SV.mh1=1;SV.cfg.tou=AGE[SV.cfg.age]?AGE[SV.cfg.age].t:7.3}
-SV.cfg.style='mh';
+SV.cfg.style='mh';SV.cfg.faceRef=false;if(!HAIR[SV.cfg.hair])SV.cfg.hair={side:'short',buzz:'short',pony:'long',twin:'long'}[SV.cfg.hair]||'bob';delete SV.cfg.model;for(const k in SV.cfg)if(/^ai[A-Z]/.test(k))delete SV.cfg[k];
 const save=()=>{try{localStorage.setItem(SAVEK,JSON.stringify(SV))}catch(e){}};
 const CAR={x:0,z:0,y:0,yaw:0,vx:0,vy:0,r:0,steer:0,gear:1,rev:false,revT:0,rpm:800,shiftT:0,pitch:0,roll:0,bp:0,bpv:0,br:0,brv:0,wr:0,ax:0,ay:0,thr:0,brk:0,surf:'road',hit:0};
 let mode='creator',dView='chase',wView='tp';
@@ -1525,16 +1521,10 @@ let ch=null,zoom=1,crPose='idle',crZoom=1;
 
 const PCK=roadAt(0.03,1,28);{const[a,b]=toWorld(4,4,PCK.yaw);CAR.x=PCK.x+a;CAR.z=PCK.z+b;CAR.yaw=PCK.yaw;CAR.y=terrH(CAR.x,CAR.z)}
 
-function rebuildChar(){const old=ch;ch=buildChar(SV.cfg);if(old){old.skel?.dispose();if(old.ai)AIM.dispose(old);old.root.parent&&old.root.parent.remove(old.root);old.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+function rebuildChar(){const old=ch;ch=buildChar(SV.cfg);if(old){old.skel?.dispose();old.root.parent&&old.root.parent.remove(old.root);old.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   placeChar();}
 let inSpot=null;   // 車内での居場所：{p:[x,y,z],yaw,pose:'sit'|'lie'|'stand',cam:[x,y,z]}
 function setInSpot(o){inSpot=o;if(ch){ch._ffK=null;ch.crouchT=0}if(mode==='inside'){if(inView!=='cut'){look.yaw=o&&o.look!=null?o.look:0;look.pitch=o&&o.pitch!=null?o.pitch:0}placeChar()}}
-// 取り込んだモデルの首と頭の動き：ときどき左右を見たり、少しうなずいたり。歩くと軽く揺れる（一人称・運転席視点では動かさない）
-function aiHead(ch,dt,st){const a=ch.aih||(ch.aih={t:.5,y:0,p:0,r:0,ty:0,tp:0,tr:0}),J=ch.J;if(!J.hc.visible)return;
-  a.t-=dt;if(a.t<0){a.t=1.6+Math.random()*3.4;const q=Math.random();a.ty=q<.3?0:(Math.random()-.5)*(mode==='drive'?.5:1.1);a.tp=(Math.random()-.4)*.28;a.tr=(Math.random()-.5)*.14}
-  const k=Math.min(1,dt*2.4);a.y+=(a.ty-a.y)*k;a.p+=(a.tp-a.p)*k;a.r+=(a.tr-a.r)*k;
-  const w=mode==='walk'&&W.v>.3?Math.min(1,W.v/2):0,nod=Math.sin((ch.ph||0)*2)*.035*w;
-  J.neck.rotation.y+=a.y*.45;J.head.rotation.y+=a.y*.55;J.neck.rotation.x+=a.p*.4;J.head.rotation.x+=a.p*.6+nod;J.head.rotation.z+=a.r}
 function placeChar(){if(!ch)return;
   if(mode==='drive'){carParts.body.add(ch.root);const sf=seatFit(),hd=.115*ch.p.H/1.6;   // hd：腰の中心から背中の面までの厚み
     let hz=sf.back!=null?sf.back+hd+.02:sf.z;if(sf.cz0!=null)hz=clamp(hz,sf.cz0+.04,Math.max(sf.cz0+.04,sf.cz1-.2));
@@ -1738,10 +1728,13 @@ let chaseYaw=0,camInit=false;
 function camUpdate(dt){
   if(G.hooks.cam&&G.hooks.cam(dt))return;
   const now=performance.now();
-  if(mode==='creator'){const p=ch.p,fu=crZoom<.6;const tgt=V3.set(W.x,W.y+p.H*(fu?.915:.55),W.z);const d=(fu?(p.rh*5+.25)*1.5:p.H*1.75+1.2)*zoom;   // 顔アップは目の高さから、望遠ぎみ（画角30°）で：顔が丸く大きく見える歪みを抑える
+  if(mode!=='creator'&&cam.view&&cam.view.enabled)cam.clearViewOffset();
+  if(mode==='creator'){const p=ch.p,fu=crZoom<.6;const tgt=V3.set(W.x,W.y+p.H*(fu?.915:.55),W.z);const d=(fu?(p.rh*5+.25)*1.5*(innerWidth<=760?1.35:1):p.H*1.75+1.2)*zoom;   // 顔アップは目の高さから、望遠ぎみ（画角30°）で：顔が丸く大きく見える歪みを抑える
     const yaw=W.yaw+look.yaw,pit=(fu?.02:.12)+look.pitch*.5;const side=innerWidth>760?-.25:0;
     cam.position.set(tgt.x+Math.sin(yaw+side)*Math.cos(pit)*d,tgt.y+Math.sin(pit)*d,tgt.z+Math.cos(yaw+side)*Math.cos(pit)*d);cam.lookAt(tgt);
     if(innerWidth>760){const[rx,rz]=toWorld(-1,0,yaw+Math.PI);cam.position.x+=rx*d*.0;cam.position.z+=rz*d*.0}
+    // スマホでは下のメニューと上のボタンの間の空いた所に人物が来るよう、映す範囲を上へずらす
+    {const H=innerHeight,Wd=innerWidth;if(Wd<=760){const top=($('#crCam').offsetHeight||0)+12,bot=H-($('#cr').offsetHeight||0),off=Math.round(H/2-(top+bot)/2);cam.setViewOffset(Wd,H,0,off,Wd,H)}else if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
     cam.fov=lerp(cam.fov,crZoom<.6?30:40,.2);cam.updateProjectionMatrix();return}
   if(mode==='inside'&&inView==='cut'&&ch){const B=carParts.body,L=inLayout(),r=ch.root.position,lie=inSpot&&inSpot.pose==='lie';
     // 見る先は人の胸のあたり。車体の屋根を切り取って、ななめ上から見下ろす（ドラッグで回りこめる）
@@ -1828,58 +1821,54 @@ function drawSpeedo(){const g=carParts.spC.getContext('2d');g.fillStyle='#0b0d12
 
 /* ============ creator UI ============ */
 function openCreator(){mode='creator';if(Math.hypot(W.x-CAR.x,W.z-CAR.z)<5){const[a,b]=toWorld(-4.5,0,CAR.yaw);W.x=CAR.x+a;W.z=CAR.z+b;W.y=footGY(W.x,W.z);W.yaw=CAR.yaw-Math.PI/2}placeChar();look.yaw=0;look.pitch=0;zoom=1;
-  ['#cr','#crBar','#crCam'].forEach(s=>$(s).classList.remove('hide'));$('#hud').classList.add('hide');buildCrUI()}
-function closeCreator(){['#cr','#crBar','#crCam'].forEach(s=>$(s).classList.add('hide'));$('#hud').classList.remove('hide');mode='walk';wView='tp';W.camYaw=W.yaw;look.yaw=0;look.pitch=0;zoom=1;placeChar();updView();save()}
-function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';let cur=el;
-  const row=(lab,html)=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<label>${lab}</label>`;d.appendChild(html);cur.appendChild(d)};
+  ['#cr','#crCam'].forEach(s=>$(s).classList.remove('hide'));$('#hud').classList.add('hide');buildCrUI()}
+function closeCreator(){['#cr','#crCam'].forEach(s=>$(s).classList.add('hide'));$('#hud').classList.remove('hide');mode='walk';wView='tp';W.camYaw=W.yaw;look.yaw=0;look.pitch=0;zoom=1;placeChar();updView();save()}
+// 旅人をつくろう：項目をタブに分け、選んだタブの中身だけを画面の下に小さく出す（顔が隠れないように）
+let CR_TAB='body';
+const CR_TABS={body:'体',face:'顔',eye:'目・眉',mouth:'鼻・口',hair:'髪',wear:'服',car:'車'};
+function buildCrUI(){const c=SV.cfg;const el=$('#crBody');el.innerHTML='';
+  const tb=$('#crTabs');tb.innerHTML='';for(const[k,t]of Object.entries(CR_TABS)){const b=document.createElement('button');b.textContent=t;if(k===CR_TAB)b.classList.add('on');b.onclick=()=>{CR_TAB=k;crZoom=['face','eye','mouth','hair'].includes(k)?.45:1;zoom=1;buildCrUI();el.scrollTop=0};tb.appendChild(b)}
+  const row=(lab,html)=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<label>${lab}</label>`;d.appendChild(html);el.appendChild(d)};
   const seg=(key,opts,after)=>{const d=document.createElement('div');d.className='seg';for(const[k,v]of Object.entries(opts)){const b=document.createElement('button');b.textContent=typeof v==='string'?v:v.n;if(c[key]===k)b.classList.add('on');b.onclick=()=>{c[key]=k;after&&after(k);changed()};d.appendChild(b)}return d};
   const sw=(key,list)=>{const d=document.createElement('div');d.className='sw';for(const col of list){const b=document.createElement('b');b.style.background=col;if(c[key]===col)b.classList.add('on');b.onclick=()=>{c[key]=col;changed()};d.appendChild(b)}
     const ip=document.createElement('input');ip.type='color';ip.value=c[key];ip.oninput=()=>{c[key]=ip.value;changed(true)};d.appendChild(ip);return d};
-  row('人物モデル',seg('model',{hi3d:'取り込んだモデル',mh:'自分で作る'}));
-  if(c.model==='hi3d'){const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='取り込んだ3Dモデルに骨を入れて動かしています。服の着せかえや、顔の形・色の調整ができます（色見本のいちばん左が、モデルのままの色です）。';el.appendChild(d);
-    if(!c.hgt)c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100);const h=document.createElement('div');h.innerHTML=`<input type="range" min="140" max="185" step="1" value="${c.hgt}"><div style="display:flex;justify-content:space-between;font-size:11px;opacity:.75"><span>140cm</span><span id="hgtV">${c.hgt}cm</span><span>185cm</span></div>`;
-    const ip=h.querySelector('input');ip.oninput=()=>{c.hgt=+ip.value;h.querySelector('#hgtV').textContent=c.hgt+'cm';changed(true)};row('身長',h);
-    for(const k in AI_DEF)if(c[k]==null)c[k]=AI_DEF[k];
-    const sl=(key,lab,l,r)=>{const d=document.createElement('div');d.innerHTML=`<input type="range" min="-1" max="1" step="0.05" value="${c[key]||0}"><div style="display:flex;justify-content:space-between;font-size:11px;opacity:.75"><span>${l}</span><span>${r}</span></div>`;const ip=d.querySelector('input');ip.oninput=()=>{c[key]=+ip.value;changed(true)};row(lab,d)};
-    const fold=(id,title,keys,fn)=>{const dt=document.createElement('details');dt.className='fold';dt.open=!!FOLD[id];dt.ontoggle=()=>{FOLD[id]=dt.open};const sm=document.createElement('summary');sm.textContent=title;dt.appendChild(sm);const prev=cur;cur=dt;fn();
-      const b=document.createElement('button');b.textContent='この項目をモデルのままにもどす';b.style.cssText='font-size:12px;margin:2px 0 6px';b.onclick=()=>{for(const k of keys)c[k]=AI_DEF[k];changed()};dt.appendChild(b);cur=prev;el.appendChild(dt)};
-    const PAT={plain:'無地',border:'ボーダー',check:'チェック',dot:'水玉'};
-    row('服装',seg('aiOutfit',{own:'モデルの服をきせかえ',...OUTF_SEL},k=>{if(k!=='own')[c.top,c.bottom,c.ex]=OPAL[k]}));
-    if(c.aiOutfit&&c.aiOutfit!=='own'){const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='「自分で作る」人物と同じ、仕立て済みの服を、このモデルの体型に合わせて着せています。';el.appendChild(d);
-      if(c.aiOutfit==='yukata'){row('浴衣の地色',sw('top',SW.cloth));row('帯の色',sw('bottom',SW.cloth));row('柄の色',sw('ex',SW.cloth))}}
-    else fold('aiCloth','服（きせかえ）',['aiTop','aiTopC','aiTopP','aiBtm','aiBtmC','aiBtmP','aiShoe','aiShoeC'],()=>{
-      row('トップス',seg('aiTop',{orig:'モデルのまま',tank:'タンクトップ',tee:'Tシャツ',long:'長そで'}));row(c.aiTop==='orig'?'トップスの色（モデルの服）':'トップスの色',sw('aiTopC',SW.cloth));if(c.aiTop!=='orig')row('トップスの柄',seg('aiTopP',PAT));
-      row('ボトムス',seg('aiBtm',{orig:'モデルのまま',half:'ひざ丈パンツ',long:'ロングパンツ',skirtS:'ミニスカート',skirtM:'ひざ丈スカート',skirtL:'ロングスカート'}));row(c.aiBtm==='orig'?'ボトムスの色（モデルの服）':'ボトムスの色',sw('aiBtmC',SW.cloth));if(c.aiBtm!=='orig')row('ボトムスの柄',seg('aiBtmP',PAT));
-      row('くつ',seg('aiShoe',{none:'はだし',sneaker:'スニーカー',boots:'ブーツ'}));if(c.aiShoe!=='none')row('くつの色',sw('aiShoeC',SW.cloth))});
-    fold('aiFace','顔の調整・表情',['aiExp','aiEye','aiFaceW','aiChin','aiHead'],()=>{row('表情',seg('aiExp',{orig:'モデルのまま',smile:'にっこり',serious:'きりっ',surprise:'びっくり',sad:'しょんぼり'}));sl('aiEye','目の大きさ','小さめ','大きめ');sl('aiFaceW','顔の幅','細い','広い');sl('aiChin','あごの長さ','短い','長い');sl('aiHead','頭の大きさ','小さめ','大きめ')});
-    fold('aiCol','髪・肌・瞳・唇の色',['aiHairC','aiSkin','aiIris','aiLip'],()=>{row('髪の色',sw('aiHairC',['#b8622a',...SW.hair]));row('肌の色',sw('aiSkin',['#f0d6c8',...SW.skin]));row('瞳の色',sw('aiIris',['#5a7bd0','#3a2a22','#7a4a2a','#3f9a7a','#a050c0','#c0393b','#4a90d0']));row('唇の色',sw('aiLip',['#e0968c','#d0707c','#e58a8a','#c2505e','#b02a3a','#d98a6a']))});
-    row('車種',seg('carT',Object.fromEntries(Object.entries(VSPEC).map(([k,v])=>[k,v.n]))));row('車の色',sw('carC',SW.car));return}
-  {const d=document.createElement('div');d.className='seg';const on=!!c.faceRef;for(const[k,t]of[[1,'写真の女性にする'],[0,'オフ']]){const b=document.createElement('button');b.textContent=t;if(on===!!k)b.classList.add('on');b.onclick=()=>{if(k)Object.assign(c,REF_PRESET);else c.faceRef=false;changed()};d.appendChild(b)}row('おすすめ',d)}
-  row('性別',seg('gender',{f:'女性',m:'男性'},k=>{c.hgt=Math.round(AGE[c.age].h[k==='m'?1:0]*100);if(k==='m'&&['long','twin','pony','bun'].includes(c.hair))c.hair='short';if(k==='f'&&['side','buzz'].includes(c.hair))c.hair='bob'}));
-  row('年齢層',seg('age',Object.fromEntries(Object.entries(AGE).map(([k,v])=>[k,v.n])),k=>{c.tou=AGE[k].t;c.hgt=Math.round(AGE[k].h[c.gender==='m'?1:0]*100);if(k==='sen'&&!['#c9c9cf','#e2c27a'].includes(c.hairC))c.hairC='#c9c9cf'}));
-  row('体型',seg('body',Object.fromEntries(Object.entries(BODY).map(([k,v])=>[k,v.n]))));
-  {if(!c.hgt)c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100);const d=document.createElement('div');d.innerHTML=`<input type="range" min="100" max="195" step="1" value="${c.hgt}"><div style="display:flex;justify-content:space-between;font-size:11px;opacity:.75"><span>100cm</span><span id="hgtV">${c.hgt}cm</span><span>195cm</span></div>`;
-    const ip=d.querySelector('input');ip.oninput=()=>{c.hgt=+ip.value;d.querySelector('#hgtV').textContent=c.hgt+'cm';changed(true)};row('身長',d)}
-  {const d=document.createElement('div');d.innerHTML=`<input type="range" min="2.5" max="8" step="0.1" value="${c.tou}"><div style="display:flex;justify-content:space-between;font-size:11px;opacity:.75"><span>ちびキャラ</span><span id="touV">${(+c.tou).toFixed(1)}頭身</span><span>モデル体型</span></div>`;
-    const ip=d.querySelector('input');ip.oninput=()=>{c.tou=+ip.value;d.querySelector('#touV').textContent=c.tou.toFixed(1)+'頭身';changed(true)};row('頭身（あたまの大きさ）',d)}
-  row('表情',seg('exp',EXP));
-  {const sl=(key,lab,l,r)=>{const d=document.createElement('div');d.innerHTML=`<input type="range" min="-1" max="1" step="0.05" value="${c[key]==null?0:c[key]}"><div style="display:flex;justify-content:space-between;font-size:11px;opacity:.75"><span>${l}</span><span>${r}</span></div>`;const ip=d.querySelector('input');ip.oninput=()=>{c[key]=+ip.value;changed(true)};row(lab,d)};
-    const fold=(id,title,keys,fn)=>{const dt=document.createElement('details');dt.className='fold';dt.open=!!FOLD[id];dt.ontoggle=()=>{FOLD[id]=dt.open};const sm=document.createElement('summary');sm.textContent=title;dt.appendChild(sm);const prev=cur;cur=dt;fn();
-      if(keys.length){const b=document.createElement('button');b.textContent='この項目を標準にもどす';b.style.cssText='font-size:12px;margin:2px 0 6px';b.onclick=()=>{for(const k of keys)c[k]=CFG_DEF[k]||0;changed()};dt.appendChild(b)}cur=prev;el.appendChild(dt)};
-    fold('face','顔型・輪郭',['earP','faceR','faceW','cheekB','cheekH','cheekV','jawW','chinW','chinH'],()=>{row('顔型',seg('faceT',{model:'モデル風',egg:'たまご型',round:'丸顔',long:'面長',sharp:'シャープ',base:'ベース型',std:'標準'}));sl('faceR','輪郭','シャープ','丸い');sl('faceW','顔の幅','細い','広い');sl('cheekB','頬骨の張り','ひかえめ','しっかり');sl('cheekH','頬骨の高さ','低い','高い');sl('cheekV','頬のふくらみ','すっきり','ふっくら');sl('jawW','エラ（あごの骨）','細い','しっかり');sl('chinW','あごの幅','細い','広い');sl('chinH','あごの長さ','短い','長い');sl('earP','耳の位置','後ろ','前')});
-    fold('eye','目',['eyeS','eyeW','eyeA'],()=>{row('目の形',seg('eyeT',{round:'ぱっちり丸目',almond:'アーモンド',long:'切れ長',deep:'二重くっきり',std:'標準'}));sl('eyeS','目の大きさ','小さめ','大きめ');sl('eyeW','目の横幅','せまい','ひろい');sl('eyeA','目の角度','たれ目','つり目');row('瞳の色',sw('eye',SW.eye))});
-    fold('nose','鼻',['noseS','noseW'],()=>{sl('noseS','鼻の大きさ','小さめ','大きめ');sl('noseW','鼻の幅','細い','広い')});
-    fold('mouth','口',['lipV','mouthW'],()=>{sl('lipV','唇の厚さ','薄い','ふっくら');sl('mouthW','口の大きさ','小さめ','大きめ');const d=sw('lipC',['#d0707c','#e58a8a','#c2505e','#b02a3a','#d98a6a','#b8706a','#8e3a52']);const nb=document.createElement('button');nb.textContent='なし';nb.style.cssText='font-size:12px;padding:3px 8px';if(c.lipC==='none')nb.classList.add('on');nb.onclick=()=>{c.lipC='none';changed()};d.insertBefore(nb,d.firstChild);row('唇の色',d)});
-    fold('brow','眉',['browA','browH'],()=>{sl('browA','眉の角度','たれ眉','つり眉');sl('browH','眉の高さ','低め','高め')})}row('髪型',seg('hair',HAIR));row('髪の色',sw('hairC',SW.hair));row('肌の色',sw('skin',SW.skin));
-  row('服装',seg('outfit',OUTF_SEL,k=>{[c.top,c.bottom,c.ex]=OPAL[k]}));
-  if(c.outfit==='yukata'){row('浴衣の地色',sw('top',SW.cloth));row('帯の色',sw('bottom',SW.cloth));row('柄の色',sw('ex',SW.cloth))}
-  else{const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75;margin:4px 0';d.textContent='服は、シワや柄まで作り込まれた仕立て済みの衣服です（色は固定）。';el.appendChild(d);row('小物の色（マフラー・帽子）',sw('ex',SW.cloth))}
-  row('車種',seg('carT',Object.fromEntries(Object.entries(VSPEC).map(([k,v])=>[k,v.n]))));{const d=document.createElement('div');d.style.cssText='font-size:11px;opacity:.75';d.textContent=VSPEC[c.carT||'van'].d+'（実在クラスの寸法を参考にした架空の車です）';el.appendChild(d)}row('車の色',sw('carC',SW.car))}
-const FOLD={face:true};
+  const range=(key,min,max,step,l,r,fmt)=>{const d=document.createElement('div');d.className='crS';d.innerHTML=`<span>${l}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${c[key]==null?0:c[key]}"><span>${r}</span>`;const ip=d.querySelector('input'),v=fmt&&d.querySelector('span:last-child');if(fmt)v.textContent=fmt(+ip.value);ip.oninput=()=>{c[key]=+ip.value;if(fmt)v.textContent=fmt(c[key]);changed(true)};return d};
+  const sl=(key,lab,l,r)=>row(lab,range(key,-1,1,.05,l,r));
+  const note=t=>{const d=document.createElement('div');d.id='crNote';d.textContent=t;el.appendChild(d)};
+  const reset=keys=>{const b=document.createElement('button');b.id='crReset';b.textContent='このタブを標準にもどす';b.onclick=()=>{for(const k of keys)c[k]=CFG_DEF[k]||0;changed()};el.appendChild(b)};
+  const T=CR_TAB;
+  if(T==='body'){
+    row('性別',seg('gender',{f:'女性',m:'男性'},k=>{c.hgt=Math.round(AGE[c.age].h[k==='m'?1:0]*100);if(k==='m'&&c.hair==='long')c.hair='short'}));
+    row('年齢層',seg('age',Object.fromEntries(Object.entries(AGE).map(([k,v])=>[k,v.n])),k=>{c.tou=AGE[k].t;c.hgt=Math.round(AGE[k].h[c.gender==='m'?1:0]*100);if(k==='sen'&&!['#c9c9cf','#e2c27a'].includes(c.hairC))c.hairC='#c9c9cf'}));
+    row('体型',seg('body',Object.fromEntries(Object.entries(BODY).map(([k,v])=>[k,v.n]))));
+    if(!c.hgt)c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100);
+    row('身長',range('hgt',100,195,1,'低','高',v=>v+'cm'));
+    row('頭身',range('tou',2.5,8,.1,'ちび','すらり',v=>v.toFixed(1)));
+    row('表情',seg('exp',EXP));row('肌の色',sw('skin',SW.skin))}
+  else if(T==='face'){
+    row('顔型',seg('faceT',{model:'モデル風',egg:'たまご型',round:'丸顔',long:'面長',sharp:'シャープ',base:'ベース型',std:'標準'}));
+    sl('faceR','輪郭','シャープ','丸い');sl('faceW','こめかみ下の幅','細い','広い');sl('cheekB','頬骨の張り','ひかえめ','しっかり');sl('cheekH','頬骨の高さ','低い','高い');sl('cheekV','頬のふくらみ','すっきり','ふっくら');sl('jawW','エラ','細い','しっかり');sl('chinW','あごの幅','細い','広い');sl('chinH','あごの長さ','短い','長い');sl('earP','耳の位置','後ろ','前');
+    reset(['earP','faceR','faceW','cheekB','cheekH','cheekV','jawW','chinW','chinH'])}
+  else if(T==='eye'){
+    row('目の形',seg('eyeT',{round:'ぱっちり丸目',almond:'アーモンド',long:'切れ長',deep:'二重くっきり',std:'標準'}));sl('eyeS','目の大きさ','小さめ','大きめ');sl('eyeW','目の横幅','せまい','ひろい');sl('eyeA','目の角度','たれ目','つり目');row('瞳の色',sw('eye',SW.eye));
+    sl('browA','眉の角度','たれ眉','つり眉');sl('browH','眉の高さ','低め','高め');reset(['eyeS','eyeW','eyeA','browA','browH'])}
+  else if(T==='mouth'){
+    sl('noseS','鼻の大きさ','小さめ','大きめ');sl('noseW','鼻の幅','細い','広い');sl('lipV','唇の厚さ','薄い','ふっくら');sl('mouthW','口の大きさ','小さめ','大きめ');
+    const d=sw('lipC',['#d0707c','#e58a8a','#c2505e','#b02a3a','#d98a6a','#b8706a','#8e3a52']);const nb=document.createElement('button');nb.textContent='なし';nb.style.cssText='font-size:12px;padding:3px 8px';if(c.lipC==='none')nb.classList.add('on');nb.onclick=()=>{c.lipC='none';changed()};d.insertBefore(nb,d.firstChild);row('唇の色',d);
+    reset(['noseS','noseW','lipV','mouthW'])}
+  else if(T==='hair'){
+    row('髪型',seg('hair',c.gender==='m'?{bob:HAIR.bob,short:HAIR.short}:HAIR));row('髪の色',sw('hairC',SW.hair))}
+  else if(T==='wear'){
+    row('服装',seg('outfit',OUTF_SEL,k=>{[c.top,c.bottom,c.ex]=OPAL[k]}));
+    if(c.outfit==='yukata'){row('浴衣の地色',sw('top',SW.cloth));row('帯の色',sw('bottom',SW.cloth));row('柄の色',sw('ex',SW.cloth))}
+    else{row('小物の色',sw('ex',SW.cloth));note('服は、シワや柄まで作り込まれた仕立て済みの衣服です（色は固定）。小物はマフラー・帽子の色です。')}}
+  else if(T==='car'){
+    row('車種',seg('carT',Object.fromEntries(Object.entries(VSPEC).map(([k,v])=>[k,v.n]))));row('車の色',sw('carC',SW.car));note(VSPEC[c.carT||'van'].d+'（実在クラスの寸法を参考にした架空の車です）')}}
+
 let rbT=0;function changed(soft){clearTimeout(rbT);rebuildCar();setCarColor(SV.cfg.carC);if(soft){rbT=setTimeout(()=>{rebuildChar()},60)}else{rebuildChar();buildCrUI()}save()}
 $('#crGo').onclick=()=>{closeCreator();toast('車の右側（運転席）に近づいて「乗る」を押そう')};
 $('#crRnd').onclick=()=>{const c=SV.cfg,pick=a=>a[Math.floor(Math.random()*a.length)];c.gender=pick(['f','m']);c.age=pick(Object.keys(AGE));c.body=pick(Object.keys(BODY));c.tou=+(AGE[c.age].t+(Math.random()-.5)*2).toFixed(1);c.hgt=Math.round(AGE[c.age].h[c.gender==='m'?1:0]*100+(Math.random()-.5)*14);
-  c.hair=pick(c.gender==='m'?['short','side','buzz','bob']:Object.keys(HAIR).filter(k=>k!=='buzz'&&k!=='side'));c.eyeS=+(Math.random()*.9).toFixed(2);c.faceR=+(Math.random()*.8).toFixed(2);c.hairC=pick(SW.hair);c.skin=pick(SW.skin);c.eye=pick(SW.eye);c.exp=pick(Object.keys(EXP));c.outfit=pick(Object.keys(OUTF_SEL));[c.top,c.bottom,c.ex]=OPAL[c.outfit];if(Math.random()<.5)c.top=pick(SW.cloth);c.btm=pick(Object.keys(BTM));c.acc='none';changed()};
+  c.hair=pick(c.gender==='m'?['short','bob']:Object.keys(HAIR));c.eyeS=+(Math.random()*.9).toFixed(2);c.faceR=+(Math.random()*.8).toFixed(2);c.hairC=pick(SW.hair);c.skin=pick(SW.skin);c.eye=pick(SW.eye);c.exp=pick(Object.keys(EXP));c.outfit=pick(Object.keys(OUTF_SEL));[c.top,c.bottom,c.ex]=OPAL[c.outfit];if(Math.random()<.5)c.top=pick(SW.cloth);c.btm=pick(Object.keys(BTM));c.acc='none';changed()};
 {const sel=document.getElementById('crGest');if(sel)sel.onchange=()=>{if(!sel.value)return;crPose=sel.value;document.querySelectorAll('#crCam [data-p]').forEach(x=>x.classList.remove('on'))}}
 document.querySelectorAll('#crCam button').forEach(b=>b.onclick=()=>{if(b.dataset.z){crZoom=+b.dataset.z;zoom=1}if(b.dataset.p){crPose=b.dataset.p;document.querySelectorAll('#crCam [data-p]').forEach(x=>x.classList.toggle('on',x===b))}});
 
@@ -1914,7 +1903,7 @@ function tick(){
     if((mode==='walk'&&!G.boat)||mode==='creator'){st.fg=footProbe(ch,W.y,dt);st.hold=ch.hold||null;if(st.hold&&!st.gest)st.auto=false}   // 物を持っているあいだは、腕を大きく動かす自動のしぐさは休む
     if(st.mode==='sit'&&(mode==='drive'||mode==='inside')&&!G.boat){const fl=mode==='drive'?seatFit().floor:null,f2=fl!=null?fl:feetFloor();if(f2!=null){const sf=mode==='drive'?seatFit():null;st.leg={f:f2-ch.root.position.y,w:sf&&sf.wall!=null?sf.wall-ch.root.position.z:null}}}
     animChar(ch,dt,st);if(st.fg&&mode==='walk')ch.root.position.y=W.y-st.fg.drop;if(mode==='drive')driveIK();if(mode==='inside')headRoom(dt);if(st.act==='tea')teaIK();if(mode==='inside'&&inSpot&&inSpot.pose==='lie')lieRest(rdt||dt);else if(ch)ch.lieQ=null;if(mode==='inside')inAvoid(rdt||dt);else if(carParts&&carParts.obsMoved)inAvoid(0,true);
-    ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?(ch.hhS||1):.001);if(ch.ai){aiHead(ch,dt,st);AIM.blink(ch,dt)}}
+    ch.J.hc.visible=!(mode==='drive'&&dView==='driver')&&!(mode==='walk'&&wView==='fp');if(ch.hh)ch.hh.scale.setScalar(ch.J.hc.visible?(ch.hhS||1):.001);}
   G.hooks.update&&G.hooks.update(dt,rdt,now);
   camUpdate(dt);
   // リムライト：キャラクターの斜め後ろ上から弱く当て、髪の輪郭の細い毛をふわっと光らせる（影は付けない）
