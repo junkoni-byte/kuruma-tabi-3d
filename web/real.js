@@ -78,7 +78,7 @@ const TENTS=[];
     // 前面：左右の布（まん中があいている）
     tri([-w,y0,L],[-.28,y0,L],[0,y0+h,L]);tri([.28,y0,L],[w,y0,L],[0,y0+h,L]);
     const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(v,3));ge.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));ge.setIndex(ix);ge.computeVertexNormals();
-    t.geometry=ge;t.rotation.y=i*1.3+.4;t.material=new THREE.MeshStandardMaterial({color:col,roughness:.85,side:THREE.DoubleSide,normalMap:fab,normalScale:new THREE.Vector2(.5,.5),emissive:col.clone().lerp(C('#ffb060'),.55),emissiveIntensity:0});t.userData.tent=i<2;
+    t.geometry=ge;t.rotation.y=i*1.3+.4;t.updateMatrix();   /* 町の固定物は位置の計算を止めてあるので、向きを変えたら計算し直す */t.material=new THREE.MeshStandardMaterial({color:col,roughness:.85,side:THREE.DoubleSide,normalMap:fab,normalScale:new THREE.Vector2(.5,.5),emissive:col.clone().lerp(C('#ffb060'),.55),emissiveIntensity:0});t.userData.tent=i<2;
     const dark=new THREE.MeshStandardMaterial({color:'#14110e',roughness:1,side:THREE.DoubleSide});const inn=new THREE.Mesh(new THREE.PlaneGeometry(.56,h*.82),dark);inn.position.set(0,y0+h*.41,L-.25);t.add(inn);t.userData.inn=dark;
     const gs=new THREE.Mesh(new THREE.BoxGeometry(w*2.05,.03,L*2.05),new THREE.MeshStandardMaterial({color:'#4a4f55',roughness:.9}));gs.position.y=y0+.02;t.add(gs);
     const rope=new THREE.MeshStandardMaterial({color:'#d8d2c0',roughness:.9}),peg=new THREE.MeshStandardMaterial({color:'#9aa0a6',metalness:.6,roughness:.4});

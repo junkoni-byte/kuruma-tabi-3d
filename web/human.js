@@ -9,14 +9,16 @@ const arr=n=>{const a=M_.arr[n];return new TA[a[2]](BIN,a[0],a[1])};
 const loader=new THREE.TextureLoader();
 function tex(name,lin){
   if(!TEX[name]){
-    const t=loader.load('mh/'+name);
+    // 仮の1×1画像を一度GPUへ送ると、その大きさで場所が確保されるため、届いた本物の画像が書きこめず（無地の灰色のまま）になる。
+    // 画像が届いたら、いったんGPU側のテクスチャを捨てて、本物の大きさで作り直す
+    const t=loader.load('mh/'+name,tx=>{if(tx.userData.tile){tx.userData.tile=false;tx.dispose();tx.needsUpdate=true}});
     if(!lin)t.colorSpace=THREE.SRGBColorSpace;
     // 着替え直後に画像が届くまで、真っ黒な服や不正な法線を表示しない。
     if(name.startsWith('c_')&&!t.image){
       const tile=document.createElement('canvas');tile.width=tile.height=1;
       const ctx=tile.getContext('2d');
       ctx.fillStyle=lin?'#8080ff':'#a4a7ae';ctx.fillRect(0,0,1,1);
-      t.image=tile;t.needsUpdate=true;
+      t.image=tile;t.userData.tile=true;t.needsUpdate=true;
     }
     t.anisotropy=4;TEX[name]=t;
   }

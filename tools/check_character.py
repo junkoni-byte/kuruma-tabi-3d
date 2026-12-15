@@ -51,7 +51,7 @@ def check(page, url, output):
         G.SV.cfg={...initial,...cfg};
         G.rebuildChar();
         const ch=G.ch;
-        if(!ch.ai || !ch.ai.geometry.attributes.portrait)throw Error('Missing character');
+        if(!ch.ai)throw Error('Missing character');
         if(cfg.aiOutfit && !ch.aiWear?.length)throw Error('Missing fitted outfit');
         if(cfg.aiTop && !ch.aiLayers.length)throw Error('Missing cloth');
         if(cfg.aiShoe && !ch.aiX.length)throw Error('Missing shoes');
@@ -63,7 +63,7 @@ def check(page, url, output):
         scene.add(ch.root);ch.root.position.set(0,0,0);ch.root.rotation.set(0,0,0);
         ch.hh.scale.setScalar(ch.hhS);
         if(pose)for(let i=0;i<40;i++)G.animChar(ch,.016,{mode:pose,v:1.2});
-        ch.blink=closed?-1:1;__AIM.blink(ch);
+        ch.blink=closed?-1:1;__AIM.blink(ch,0);
         if(cfg.aiOutfit)await Promise.all(ch.aiWear.map(async m=>{
           const map=m.material.map;
           const deadline=performance.now()+10000;
