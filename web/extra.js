@@ -141,9 +141,10 @@ function stepSound(surf,run){const A=G.SND.ctx;if(!A||!G.SND.on)return;const t=A
 const DN=60,dGeo=new THREE.BufferGeometry(),dPos=new Float32Array(DN*3),dAl=new Float32Array(DN),dSz=new Float32Array(DN),DP=[];for(let i=0;i<DN;i++){DP.push({l:0,vx:0,vy:0,vz:0});dPos[i*3+1]=-999}
 dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));dGeo.setAttribute('al',new THREE.BufferAttribute(dAl,1));dGeo.setAttribute('sz',new THREE.BufferAttribute(dSz,1));
 const dMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{col:{value:new THREE.Color('#cbb894')}},vertexShader:'attribute float al,sz;varying float vA;void main(){vA=al;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=sz*320./-mv.z;gl_Position=projectionMatrix*mv;}',fragmentShader:'uniform vec3 col;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.1,d)*vA;if(a<.004)discard;gl_FragColor=vec4(col,a);}'});
-const dust=new THREE.Points(dGeo,dMat);dust.frustumCulled=false;dust.renderOrder=4;G.scene.add(dust);let dI=0;
-function puff(x,y,z,n,sp,sz,al){for(let k=0;k<n;k++){const i=dI=(dI+1)%DN,p=DP[i];p.l=1;p.a=al;p.s=sz*(.7+rnd()*.6);p.vx=(rnd()-.5)*sp;p.vz=(rnd()-.5)*sp;p.vy=.25+rnd()*.5;dPos[i*3]=x+(rnd()-.5)*.3;dPos[i*3+1]=y+.05;dPos[i*3+2]=z+(rnd()-.5)*.3}}
-function dustUpdate(dt){for(let i=0;i<DN;i++){const p=DP[i];if(p.l<=0){dAl[i]=0;continue}p.l-=dt*.8;dPos[i*3]+=p.vx*dt;dPos[i*3+1]+=p.vy*dt;dPos[i*3+2]+=p.vz*dt;p.vy*=1-dt*1.5;dAl[i]=p.a*Math.max(0,p.l)*Math.min(1,(1-p.l)*8);dSz[i]=p.s*(1.6-p.l*.6)}
+const dust=new THREE.Points(dGeo,dMat);dust.frustumCulled=false;dust.renderOrder=4;G.scene.add(dust);dust.visible=false;let dI=0;
+function puff(x,y,z,n,sp,sz,al){dust.visible=true;for(let k=0;k<n;k++){const i=dI=(dI+1)%DN,p=DP[i];p.l=1;p.a=al;p.s=sz*(.7+rnd()*.6);p.vx=(rnd()-.5)*sp;p.vz=(rnd()-.5)*sp;p.vy=.25+rnd()*.5;dPos[i*3]=x+(rnd()-.5)*.3;dPos[i*3+1]=y+.05;dPos[i*3+2]=z+(rnd()-.5)*.3}}
+function dustUpdate(dt){if(!dust.visible)return;let alive=false;for(let i=0;i<DN;i++){const p=DP[i];if(p.l<=0){dAl[i]=0;continue}p.l-=dt*.8;if(p.l>0)alive=true;dPos[i*3]+=p.vx*dt;dPos[i*3+1]+=p.vy*dt;dPos[i*3+2]+=p.vz*dt;p.vy*=1-dt*1.5;dAl[i]=p.a*Math.max(0,p.l)*Math.min(1,(1-p.l)*8);dSz[i]=p.s*(1.6-p.l*.6)}
+  dust.visible=alive;
   dGeo.attributes.position.needsUpdate=dGeo.attributes.al.needsUpdate=dGeo.attributes.sz.needsUpdate=true}
 let cdT=0;
 function groundFx(dt){const wet=wx()==='rain'||wx()==='storm';

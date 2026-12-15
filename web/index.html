@@ -142,7 +142,7 @@ const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.05,7000);
 addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
 
 const hemi=new THREE.HemisphereLight('#cfe3ff','#5a6b3a',1.0);scene.add(hemi);
-const RIM=new THREE.DirectionalLight('#dde6ff',.6);RIM.castShadow=false;scene.add(RIM);scene.add(RIM.target);const V_RIMUP=new THREE.Vector3(0,2.2,0);
+const RIM=new THREE.DirectionalLight('#dde6ff',.6);RIM.castShadow=false;scene.add(RIM);scene.add(RIM.target);const rimDirection=new THREE.Vector3(),V_RIMUP=new THREE.Vector3(0,2.2,0);
 const sun=new THREE.DirectionalLight('#fff4e5',3.0);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);const sc_=sun.shadow.camera;sc_.left=-45;sc_.right=45;sc_.top=45;sc_.bottom=-45;sc_.near=1;sc_.far=400;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
 scene.add(sun);scene.add(sun.target);
@@ -162,8 +162,19 @@ function tex(n,rx=1,ry=1,srgb=true){
 LM.onProgress=(u,a,b)=>{$('#lbar').style.width=(a/b*100)+'%'};
 let loaded=false;LM.onLoad=()=>{loaded=true;finishLoad()};
 LM.onError=u=>{$('#lmsg').textContent='一部の画像が読み込めませんでした（'+u+'）'};
-LM.itemStart('mh');MH.load().then(()=>{if(typeof rebuildChar==='function'&&typeof ch!=='undefined'&&ch)rebuildChar()}).catch(e=>console.warn('mh',e)).finally(()=>LM.itemEnd('mh'));
-LM.itemStart('ai');AIM.load().then(()=>{if(typeof rebuildChar==='function'&&typeof ch!=='undefined'&&ch&&SV.cfg.model==='hi3d')rebuildChar()}).catch(e=>console.warn('ai model',e)).finally(()=>LM.itemEnd('ai'));
+// 読み込み中は両モデルの完了を待って一度だけ作り直す。
+// タイムアウトでタイトルを先に開いた場合は、遅れて届いたモデルも反映する。
+let pendingCharacter=false;
+function characterReady(){
+  if(started)rebuildChar();
+  else pendingCharacter=true;
+}
+LM.itemStart('mh');
+MH.load().then(characterReady).catch(e=>console.warn('mh',e)).finally(()=>LM.itemEnd('mh'));
+LM.itemStart('ai');
+AIM.load().then(()=>{
+  if(MH.ready&&SV.cfg.model==='hi3d')characterReady();
+}).catch(e=>console.warn('ai model',e)).finally(()=>LM.itemEnd('ai'));
 const GLB_OF={van:'shvan',euro:'van001',cab:'lct'};
 // 車は、選んでいる1台ぶんだけ読む（ほかの車は、選んだときに読む）
 LM.itemStart('car');CARS.meta(['shvan','lct','van001']).then(()=>CARS.load([GLB_OF[(SV.cfg&&SV.cfg.carT)||'van']||'shvan','props','traffic'])).then(()=>{applyCarData();applyCarData2();if(typeof carParts!=='undefined'&&carParts){carParts.type='';rebuildCar();setCarColor(SV.cfg.carC)}}).catch(e=>console.warn('car',e)).finally(()=>LM.itemEnd('car'));
@@ -194,10 +205,33 @@ let RL=[0];for(let i=1;i<=RN;i++){const a=RP[i-1],b=RP[i%RN];RL.push(RL[i-1]+Mat
 const RC=24,RG=new Map();
 for(let s=0;s<RN;s++){const A=RP[s],B=RP[(s+1)%RN];
   for(let i=Math.floor(Math.min(A.x,B.x)/RC);i<=Math.floor(Math.max(A.x,B.x)/RC);i++)for(let j=Math.floor(Math.min(A.z,B.z)/RC);j<=Math.floor(Math.max(A.z,B.z)/RC);j++){const k=i+','+j;if(!RG.has(k))RG.set(k,[]);RG.get(k).push(s)}}
-function roadQ(x,z){let best=1e18,bs=null,bt=0;const i0=Math.floor(x/RC),j0=Math.floor(z/RC);
-  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=RG.get(i+','+j);if(!a)continue;
-    for(const s of a){const xr=typeof s!=='number',A=xr?s.r.pts[s.s]:RP[s],B=xr?s.r.pts[s.s+1]:RP[(s+1)%RN],ex=B.x-A.x,ez=B.z-A.z,L2=ex*ex+ez*ez;let t=clamp(((x-A.x)*ex+(z-A.z)*ez)/L2,0,1);
-      const dx=x-(A.x+ex*t),dz=z-(A.z+ez*t),d=dx*dx+dz*dz;if(d<best){best=d;bs=s;bt=t}}}
+// 道路の形は固定。セルごとに近傍の線分を初回だけ集め、同距離なら
+// 従来どおり最初に調べた線分を使う。枝道を追加したら計算し直す。
+const roadCells=new Map();
+function roadSegments(i0,j0){
+  const key=i0+','+j0;
+  let segments=roadCells.get(key);
+  if(segments)return segments;
+  segments=[];
+  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){
+    const cell=RG.get(i+','+j);
+    if(!cell)continue;
+    for(const s of cell){
+      const main=typeof s==='number',A=main?RP[s]:s.r.pts[s.s],B=main?RP[(s+1)%RN]:s.r.pts[s.s+1];
+      const ex=B.x-A.x,ez=B.z-A.z;
+      segments.push({s,x:A.x,z:A.z,ex,ez,len2:ex*ex+ez*ez});
+    }
+  }
+  roadCells.set(key,segments);
+  return segments;
+}
+function roadQ(x,z){
+  let best=1e18,bs=null,bt=0;
+  for(const seg of roadSegments(Math.floor(x/RC),Math.floor(z/RC))){
+    const t=clamp(((x-seg.x)*seg.ex+(z-seg.z)*seg.ez)/seg.len2,0,1);
+    const dx=x-(seg.x+seg.ex*t),dz=z-(seg.z+seg.ez*t),d=dx*dx+dz*dz;
+    if(d<best){best=d;bs=seg.s;bt=t}
+  }
   if(bs===null)return{d:1e9,h:0,i:-1,hw:HW};const xr=typeof bs!=='number',A=xr?bs.r.pts[bs.s]:RP[bs],B=xr?bs.r.pts[bs.s+1]:RP[(bs+1)%RN];
   return{d:Math.sqrt(best),h:lerp(A.h,B.h,bt),i:xr?-1:bs,hw:lerp(A.hw,B.hw,bt),r:xr?bs.r:null}}
 /* ---- 枝道（追加コース）：1車線の抜け道・森の細道・峠道 ---- */
@@ -210,7 +244,7 @@ function addRoad(name,type,hw,ctrl){const cv=new THREE.CatmullRomCurve3(ctrl.map
   let L=0;pts.forEach((p,i)=>{if(i)L+=Math.hypot(p.x-pts[i-1].x,p.z-pts[i-1].z);p.l=L});
   const r={name,type,hw,pts,len:L};XR.push(r);
   for(let s=0;s<n;s++){const A=pts[s],B=pts[s+1];for(let i=Math.floor(Math.min(A.x,B.x)/RC);i<=Math.floor(Math.max(A.x,B.x)/RC);i++)for(let j=Math.floor(Math.min(A.z,B.z)/RC);j<=Math.floor(Math.max(A.z,B.z)/RC);j++){const k=i+','+j;if(!RG.has(k))RG.set(k,[]);RG.get(k).push({r,s})}}
-  return r}
+  roadCells.clear();return r}
 const R_CUT=addRoad('丘の抜け道（1車線）','one',2.3,[[150,-285],[122,-205],[45,-115],[-58,-32],[-32,68],[38,160],[0,250]]);
 const R_WOOD=addRoad('森の細道','narrow',1.7,[[-58,-32],[-150,-12],[-228,38],[-300,62],[-365,85]]);
 const R_PASS=addRoad('峠道','narrow',1.9,[[365,0],[398,-28],[432,6],[452,62],[444,112]]);
@@ -232,6 +266,7 @@ const P_POP=placeXY('pop','ポプラ並木の丘',-84,22,1.2,13);
 const P_PASS=placeXY('pass','峠の見晴らし台',447,128,-1.9,13);
 
 /* ============ terrain ============ */
+const sceneryStart=scene.children.length;
 const TN=300,TS=WS/TN;const TH=new Float32Array((TN+1)*(TN+1));
 const tgeo=new THREE.PlaneGeometry(WS,WS,TN,TN);tgeo.rotateX(-Math.PI/2);
 const tcol=new Float32Array((TN+1)*(TN+1)*3);
@@ -276,7 +311,31 @@ const grassMat=new THREE.MeshStandardMaterial({map:tex('aerial_grass_rock',110,1
    float mow=step(.5,fract(rr/6.));vec3 hay=diffuseColor.rgb*mix(.82,1.16,mow);
    float w2=vFld.y,w3=vFld.z,w4=vFld.w;diffuseColor.rgb=mix(diffuseColor.rgb,wheat,vFld.x);diffuseColor.rgb=mix(diffuseColor.rgb,hay,w4);
    diffuseColor.rgb=mix(diffuseColor.rgb,plow/max(vColor.rgb,vec3(.3)),w2);diffuseColor.rgb=mix(diffuseColor.rgb,veg/max(vColor.rgb,vec3(.3)),w3);}`)};grassMat.customProgramCacheKey=()=>'fields1'}
-const terrain=new THREE.Mesh(tgeo,grassMat);terrain.receiveShadow=true;scene.add(terrain);
+// 地形の頂点・法線・畑の境界は全区画で共有し、視野外の区画だけを描画から外す。
+const terrain=new THREE.Group();
+scene.add(terrain);
+{
+  const size=50,source=tgeo.index.array,point=new THREE.Vector3();
+  for(let z=0;z<TN;z+=size)for(let x=0;x<TN;x+=size){
+    const w=Math.min(size,TN-x),h=Math.min(size,TN-z);
+    const indices=new Uint32Array(w*h*6),bounds=new THREE.Box3();
+    for(let row=0;row<h;row++){
+      const start=((z+row)*TN+x)*6;
+      indices.set(source.subarray(start,start+w*6),row*w*6);
+    }
+    for(let j=z;j<=z+h;j++)for(let i=x;i<=x+w;i++){
+      bounds.expandByPoint(point.fromBufferAttribute(tgeo.attributes.position,j*(TN+1)+i));
+    }
+    const tile=new THREE.BufferGeometry();
+    for(const [name,attr] of Object.entries(tgeo.attributes))tile.setAttribute(name,attr);
+    tile.setIndex(new THREE.BufferAttribute(indices,1));
+    tile.boundingBox=bounds;tile.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
+    const mesh=new THREE.Mesh(tile,grassMat);
+    mesh.receiveShadow=true;
+    terrain.add(mesh);
+  }
+  tgeo.setIndex(null);
+}
 function terrH(x,z){const fx=(x+WS/2)/TS,fz=(z+WS/2)/TS;const i=clamp(Math.floor(fx),0,TN-1),j=clamp(Math.floor(fz),0,TN-1);const u=clamp(fx-i,0,1),v=clamp(fz-j,0,1);
   const a=TH[j*(TN+1)+i],b=TH[j*(TN+1)+i+1],c=TH[(j+1)*(TN+1)+i],d=TH[(j+1)*(TN+1)+i+1];
   return u+v<1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)}
@@ -324,9 +383,20 @@ function plat(g,lx,lz,hw,hd,y,y1,r){const[wx,wz]=toWorld(lx,lz,g.rotation.y);PLA
       const ln=new THREE.Mesh(g2,new THREE.MeshStandardMaterial({map:lt1,transparent:true,alphaTest:.4,roughness:.7,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));ln.receiveShadow=true;scene.add(ln)}}}
 
 /* ============ colliders ============ */
-const CG=new Map(),CS=16;
-function addCol(c){const r=c.r!=null?c.r:Math.hypot(c.hw,c.hd);for(let i=Math.floor((c.x-r)/CS);i<=Math.floor((c.x+r)/CS);i++)for(let j=Math.floor((c.z-r)/CS);j<=Math.floor((c.z+r)/CS);j++){const k=i+','+j;if(!CG.has(k))CG.set(k,[]);CG.get(k).push(c)}}
-function nearCols(x,z){const out=new Set(),i0=Math.floor(x/CS),j0=Math.floor(z/CS);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=CG.get(i+','+j);if(a)for(const c of a)out.add(c)}return out}
+const CG=new Map(),nearbyCells=new Map(),CS=16;
+function addCol(c){nearbyCells.clear();const r=c.r!=null?c.r:Math.hypot(c.hw,c.hd);for(let i=Math.floor((c.x-r)/CS);i<=Math.floor((c.x+r)/CS);i++)for(let j=Math.floor((c.z-r)/CS);j<=Math.floor((c.z+r)/CS);j++){const k=i+','+j;if(!CG.has(k))CG.set(k,[]);CG.get(k).push(c)}}
+// 地図上の固定物だけを共有する。移動中の車や歩行者は毎回 G.dyn から調べる。
+function nearCols(x,z){
+  const i0=Math.floor(x/CS),j0=Math.floor(z/CS),key=i0+','+j0;
+  const cached=nearbyCells.get(key);
+  if(cached)return cached;
+  const out=new Set();
+  for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){
+    const a=CG.get(i+','+j);if(a)for(const c of a)out.add(c);
+  }
+  nearbyCells.set(key,out);
+  return out;
+}
 function circleHit(x,z,r,c){
   if(c.r!=null){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;return d<m&&d>1e-6?[dx/d,dz/d,m-d]:null}
   const[lx,lz]=toLocal(x-c.x,z-c.z,c.rot);const cx=clamp(lx,-c.hw,c.hw),cz=clamp(lz,-c.hd,c.hd);const dx=lx-cx,dz=lz-cz,d=Math.hypot(dx,dz);
@@ -676,6 +746,18 @@ for(const f of[.1,.3,.45,.62,.88]){const s=roadAt(f,1,HW+1.6);const g=grp(s.x,s.
     gazebo(g,7.5,2,3.2,MAT.roofR);for(const a of[-1,1])for(const b2 of[-1,1])obb(g,7.5+a*1.6,2+b2*1.6,.12,.12)}}
 {const s=roadAt(.47,1,HW+2.2);const g=grp(s.x,s.z,s.yaw+Math.PI);cyl(.06,.06,3,MAT.dark,-1.2,1.5,0,g,6);cyl(.06,.06,3,MAT.dark,1.2,1.5,0,g,6);const b=board(textTex(['そらいろの池','← 300m'],{w:640,h:256}),3,1.2);b.position.set(0,2.6,.08);g.add(b)}
 
+// ここまでに配置した町の固定物はローカル変換を毎フレーム作り直さない。
+// 船、風車、炎は動かす。車や人物、追加シーンも通常どおり更新する。
+{
+  const animated=new Set([...flames,...SPIN.map(s=>s.o),...BOB.map(b=>b.o)]);
+  scene.matrixAutoUpdate=false;
+  for(const top of scene.children.slice(sceneryStart))top.traverse(o=>{
+    if(animated.has(o)||o.isLight)return;
+    o.updateMatrix();
+    o.matrixAutoUpdate=false;
+  });
+}
+
 /* ============ toon helpers ============ */
 const gradMap=(()=>{const t=new THREE.DataTexture(new Uint8Array([110,185,255]),3,1,THREE.RedFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t})();
 const toonCache=new Map();
@@ -994,7 +1076,7 @@ function teaIK(){if(!ch||!ch.J.wrR||!ch.J.hc)return;const t=performance.now()/10
   const mouth=ch.mouth?ch.mouth.getWorldPosition(new THREE.Vector3()):hc.clone().addScaledVector(fw,rh*1.05).addScaledVector(up,-rh*.55),T=mouth.clone().addScaledVector(fw,.055*ch.p.H/1.6).addScaledVector(up,-.085*ch.p.H/1.6).addScaledVector(rt,.02);
   const pole=new THREE.Vector3(0,-1,0).addScaledVector(rt,.9).addScaledVector(fw,-.2).normalize();armIK('R',1,T,pole,k,.035);
   ch.J.neck.rotation.x-=.05*k;ch.J.head.rotation.x-=.12*k}   // 飲むときは、あごを少し上げる
-function driveIK(){const sg=carParts.swG;if(!sg||!ch||!ch.J.shL||!ch.J.wrL)return;car.updateMatrixWorld(true);const I=_ik,R=(carParts.swR||.185)-.004,dl=clamp(-CAR.steer*.9,-.55,.55);
+function driveIK(){const sg=carParts.swG;if(!sg||!ch||!ch.J.shL||!ch.J.wrL)return;const I=_ik,R=(carParts.swR||.185)-.004,dl=clamp(-CAR.steer*.9,-.55,.55);
   for(const[S,s]of[['L',1],['R',-1]]){const sh=ch.J['sh'+S],el=ch.J['el'+S],wr=ch.J['wr'+S],a=Math.abs(el.position.y),b=Math.abs(wr.position.y)+.07;
     sh.getWorldPosition(I.S);I.T.set(s*R*Math.cos(dl),s*R*Math.sin(dl)+.01,-.03);sg.localToWorld(I.T);I.d.subVectors(I.T,I.S);const d=Math.min(I.d.length(),(a+b)*.995);I.d.normalize();
     const phi=Math.PI-Math.acos(clamp((a*a+b*b-d*d)/(2*a*b),-1,1));
@@ -1661,13 +1743,13 @@ function camUpdate(dt){
     cam.position.set(tgt.x+Math.sin(yaw+side)*Math.cos(pit)*d,tgt.y+Math.sin(pit)*d,tgt.z+Math.cos(yaw+side)*Math.cos(pit)*d);cam.lookAt(tgt);
     if(innerWidth>760){const[rx,rz]=toWorld(-1,0,yaw+Math.PI);cam.position.x+=rx*d*.0;cam.position.z+=rz*d*.0}
     cam.fov=lerp(cam.fov,crZoom<.6?30:40,.2);cam.updateProjectionMatrix();return}
-  if(mode==='inside'&&inView==='cut'&&ch){car.updateMatrixWorld(true);const B=carParts.body,L=inLayout(),r=ch.root.position,lie=inSpot&&inSpot.pose==='lie';
+  if(mode==='inside'&&inView==='cut'&&ch){const B=carParts.body,L=inLayout(),r=ch.root.position,lie=inSpot&&inSpot.pose==='lie';
     // 見る先は人の胸のあたり。車体の屋根を切り取って、ななめ上から見下ろす（ドラッグで回りこめる）
     const hc=ch.J.spine.getWorldPosition(V4).clone();B.worldToLocal(hc);ch.camT=ch.camT||hc.clone();ch.camT.lerp(hc,.12);const pt=clamp(.95+look.pitch,.45,1.35),ya=look.yaw+.22,D=lie?2.5:2.15+Math.max(0,L.stand-1.5)*.5;
     V4.set(ch.camT.x+Math.sin(ya)*Math.cos(pt)*D,ch.camT.y+Math.sin(pt)*D,ch.camT.z+Math.cos(ya)*Math.cos(pt)*D);B.localToWorld(V4);cam.position.copy(V4);V5.copy(ch.camT);B.localToWorld(V5);cam.up.set(0,1,0);cam.lookAt(V5);cam.fov=lerp(cam.fov,52,.1);cam.updateProjectionMatrix();
     V5.set(0,VS.ceil-.04,0);B.localToWorld(V5);V4.set(0,-1,0).transformDirection(B.matrixWorld);CUTP.setFromNormalAndCoplanarPoint(V4,V5);setCut(true);return}
   setCut(false);
-  if(mode==='inside'){car.updateMatrixWorld(true);{const cq=(inSpot&&inSpot.cam)||VS.cabin;V4.set(cq[0],cq[1],cq[2])}carParts.body.localToWorld(V4);cam.position.copy(V4);E1.set(look.pitch-.25,look.yaw,0,'YXZ');Q1.setFromEuler(E1);cam.quaternion.copy(car.quaternion).multiply(Q1);cam.fov=lerp(cam.fov,80,.1);cam.updateProjectionMatrix();return}
+  if(mode==='inside'){const cq=(inSpot&&inSpot.cam)||VS.cabin;V4.set(cq[0],cq[1],cq[2]);carParts.body.localToWorld(V4);cam.position.copy(V4);E1.set(look.pitch-.25,look.yaw,0,'YXZ');Q1.setFromEuler(E1);cam.quaternion.copy(car.quaternion).multiply(Q1);cam.fov=lerp(cam.fov,80,.1);cam.updateProjectionMatrix();return}
   if(mode==='drive'){const c=CAR;
     if(dView==='chase'){if(!camInit){chaseYaw=c.yaw;camInit=true}let d=c.yaw-chaseYaw;d=Math.atan2(Math.sin(d),Math.cos(d));chaseYaw+=d*(1-Math.exp(-dt*3.2));
       if(now-lastLook>2500&&Math.abs(c.vx)>2){look.yaw*=Math.exp(-dt*1.5);look.pitch*=Math.exp(-dt*1.5)}
@@ -1680,7 +1762,7 @@ function camUpdate(dt){
       const gy=groundY(cam.position.x,cam.position.z)+.6;if(cam.position.y<gy)cam.position.y=gy;
       if(c.hit>0&&!OPT.calm){cam.position.x+=(Math.random()-.5)*c.hit*.4;cam.position.y+=(Math.random()-.5)*c.hit*.4}
       cam.lookAt(tgt);cam.fov+=(clamp(58+(OPT.calm?0:Math.abs(c.vx)*.2),58,63)+OPT.fov-cam.fov)*(1-Math.exp(-dt/.4))}   // 速いときだけ視野を少し広げる（最大+5°）
-    else{car.updateMatrixWorld(true);
+    else{
       if(dView==='driver'){ch.J.hc.getWorldPosition(V4);const[fx,fz]=toWorld(0,1,c.yaw);let ef=ch.p.rh*.6;drvPit=0;
         // ハンドルが体に近い車では、目の位置を少し後ろへ引き、視線を少し下げて、ハンドルと手が視界の下に入るようにする
         if(carParts.swG){carParts.swG.getWorldPosition(V5);const dh=(V5.x-V4.x)*fx+(V5.z-V4.z)*fz,bk=clamp(.44-dh,0,.13);ef-=bk;drvPit=clamp(Math.atan2(V4.y-V5.y,Math.max(.1,dh+bk))-.5,0,.15)}
@@ -1803,8 +1885,21 @@ document.querySelectorAll('#crCam button').forEach(b=>b.onclick=()=>{if(b.datase
 
 /* ============ main loop ============ */
 let nextMap=0,nextDial=0;
+const surfaces={road:'舗装路',lot:'駐車場',gravel:'砂利道',grass:'草地（すべりやすい）',crop:'麦畑（入らないで）',field:'畑の土（ぬかるむ）'};
+function setLabel(node,value){if(node.textContent!==value)node.textContent=value}
+function driveLabels(){
+  setLabel($('#spd'),String(Math.round(Math.abs(CAR.vx)*3.6)));
+  $('#rpm').style.width=(CAR.rpm/6500*100)+'%';
+  setLabel($('#gear'),(CAR.pb?'Ⓟ サイドブレーキ':(CAR.rev?'R（バック）':'D'+CAR.gear))+
+    (CAR.cr>0?'・定速 '+Math.round(CAR.cr*3.6)+'km/h':''));
+  setLabel($('#surf'),surfaces[CAR.surf]||'');
+}
 let last=performance.now(),poiT=0,area='',fps=0,frames=0,fpsT=0;
-function tick(){requestAnimationFrame(tick);const now=performance.now();const elapsed=(now-last)/1000;let dt=Math.min(.05,elapsed);last=now;const rdt=dt;if(G.paused)dt=0;
+function tick(){
+  requestAnimationFrame(tick);
+  // 不透明な読み込み画面の裏で、町の描画や影の生成を繰り返さない。
+  if(!started){last=performance.now();return}
+  const now=performance.now();const elapsed=(now-last)/1000;let dt=Math.min(.05,elapsed);last=now;const rdt=dt;if(G.paused)dt=0;
   frames++;fpsT+=elapsed;if(fpsT>1){fps=frames/fpsT;frames=0;fpsT=0;window.__fps=fps}
   carUpdate(dt);
   if(mode==='walk')walkUpdate(dt);
@@ -1823,14 +1918,14 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();const el
   G.hooks.update&&G.hooks.update(dt,rdt,now);
   camUpdate(dt);
   // リムライト：キャラクターの斜め後ろ上から弱く当て、髪の輪郭の細い毛をふわっと光らせる（影は付けない）
-  if(ch&&ch.J&&ch.J.head){ch.J.head.getWorldPosition(RIM.target.position);const d=RIM.target.position.clone().sub(cam.position);d.y=0;if(d.lengthSq()<1e-6)d.set(0,0,1);d.normalize();RIM.position.copy(RIM.target.position).addScaledVector(d,3).add(V_RIMUP);RIM.target.updateMatrixWorld()}
+  if(ch&&ch.J&&ch.J.head){ch.J.head.getWorldPosition(RIM.target.position);const d=rimDirection.copy(RIM.target.position).sub(cam.position);d.y=0;if(d.lengthSq()<1e-6)d.set(0,0,1);d.normalize();RIM.position.copy(RIM.target.position).addScaledVector(d,3).add(V_RIMUP);RIM.target.updateMatrixWorld()}
   // sun follows focus
   const fx=mode==='drive'?CAR.x:W.x,fz=mode==='drive'?CAR.z:W.z;sun.position.set(fx+sunDir.x*160,sunDir.y*160+20,fz+sunDir.z*160);sun.target.position.set(fx,0,fz);sun.target.updateMatrixWorld();
   water.material.normalMap&&(water.material.normalMap.offset.x+=dt*.01);
   flames.forEach((f,i)=>{f.scale.y=.8+Math.sin(now*.02+i*2)*.25+Math.random()*.1});if(fireL)fireL.intensity=(SV.tod===2?12:2)*(.85+Math.random()*.3);
   // hud
   if(mode==='walk'||mode==='drive'||mode==='inside'){
-    if(mode==='drive'){$('#spd').textContent=Math.round(Math.abs(CAR.vx)*3.6);$('#rpm').style.width=(CAR.rpm/6500*100)+'%';$('#gear').textContent=(CAR.pb?'Ⓟ サイドブレーキ':(CAR.rev?'R（バック）':'D'+CAR.gear))+(CAR.cr>0?'・定速 '+Math.round(CAR.cr*3.6)+'km/h':'');$('#surf').textContent={road:'舗装路',lot:'駐車場',gravel:'砂利道',grass:'草地（すべりやすい）',crop:'麦畑（入らないで）',field:'畑の土（ぬかるむ）'}[CAR.surf]}
+    if(mode==='drive')driveLabels();
     poiT-=dt;if(poiT<0){poiT=.3;let near=null,nd=1e9;for(const p of POI){const d=Math.hypot(fx-p.x,fz-p.z);if(d<nd){nd=d;near=p}}
       const a=nd<near.r+45?near.name:'丘のまち 町道';if(a!==area){area=a;$('#area').textContent=a}
       if(nd<near.r+4&&!SV.stamps.includes(near.id)){SV.stamps.push(near.id);save();G.hooks.stamp&&G.hooks.stamp(near);toast('📍 '+near.name+' のスタンプをゲット！（'+SV.stamps.length+'/'+POI.length+'）');if(SV.stamps.length===POI.length)setTimeout(()=>toast('🎉 全スタンプ制覇！ 丘のまちマスター！'),3000)}
@@ -1853,9 +1948,12 @@ function tick(){requestAnimationFrame(tick);const now=performance.now();const el
 rebuildCar();setTod(SV.tod);rebuildChar();car.position.set(CAR.x,CAR.y,CAR.z);car.rotation.set(0,CAR.yaw,0);
 drawMini();drawSpeedo();
 let started=false,boot=false;
-function finishLoad(){if(started||!boot)return;started=true;$('#load').style.display='none';if(G.hooks.start)G.hooks.start();else openCreator();window.__ready=true}
+function finishLoad(){
+  if(started||!boot)return;
+  if(pendingCharacter){pendingCharacter=false;rebuildChar()}
+  started=true;$('#load').style.display='none';if(G.hooks.start)G.hooks.start();else openCreator();window.__ready=true}
 setTimeout(()=>{if(!started){$('#lmsg').textContent='読み込みに時間がかかっています…';setTimeout(()=>{loaded=true;finishLoad()},4000)}},12000);
-G.rebuildChar=()=>rebuildChar();G.fieldAt=fieldAt;G.tfld=tfld;G.resetCar=resetCar;Object.assign(G,{gable,roofTrim,vary,pbr,benchB,binoc,gazebo,stoneMark,obb,PLAT,plat,wbox,NIGHT_M});G.buildChar=buildChar;G.animChar=animChar;G.footProbe=footProbe;G.surfAt=surfAt;G.GEST=GEST;G.CARS=CARS;Object.assign(G,{THREE,scene,cam,R,sun,hemi,sunDir,CAR,W,SV,save,POI,RP,RN,RL,HW,WS,TH,TN,TS,tcol,terrH,groundY,roadQ,roadAt,toWorld,toLocal,clamp,lerp,sstep,hash,fbm,vnoise,addCol,nearCols,circleHit,toast,terrain,VSPEC,rebuildCar,tex,MAT,std,box,cyl,grp,textTex,board,K,joy,TOUCH,SND,audioInit,water,flames,VEND,XR,P_POP,P_PASS,P_DV,P_LAKE,P_CAMP,P_OBS,P_TREE,P_LAV,P_FLW,PCK,GRAVEL,SWAY,look,enterCar,exitCar,openCreator,closeCreator,updView,cycleView,ride,horn,thump,placeChar,doorPoint,enterInside,exitInside,setInSpot,inLayout,inFreeStart,OPT,optApply,RoundedBoxGeometry});
+G.rebuildChar=()=>rebuildChar();G.fieldAt=fieldAt;G.tfld=tfld;G.resetCar=resetCar;Object.assign(G,{gable,roofTrim,vary,pbr,benchB,binoc,gazebo,stoneMark,obb,PLAT,plat,wbox,NIGHT_M});G.buildChar=buildChar;G.animChar=animChar;G.footProbe=footProbe;G.surfAt=surfAt;G.GEST=GEST;G.CARS=CARS;Object.assign(G,{grassMat,THREE,scene,cam,R,sun,hemi,sunDir,CAR,W,SV,save,POI,RP,RN,RL,HW,WS,TH,TN,TS,tcol,terrH,groundY,roadQ,roadAt,toWorld,toLocal,clamp,lerp,sstep,hash,fbm,vnoise,addCol,nearCols,circleHit,toast,terrain,VSPEC,rebuildCar,tex,MAT,std,box,cyl,grp,textTex,board,K,joy,TOUCH,SND,audioInit,water,flames,VEND,XR,P_POP,P_PASS,P_DV,P_LAKE,P_CAMP,P_OBS,P_TREE,P_LAV,P_FLW,PCK,GRAVEL,SWAY,look,enterCar,exitCar,openCreator,closeCreator,updView,cycleView,ride,horn,thump,placeChar,doorPoint,enterInside,exitInside,setInSpot,inLayout,inFreeStart,OPT,optApply,RoundedBoxGeometry});
 Object.defineProperties(G,{SEATFIT:{get(){return SEATFIT}},inSpot:{get(){return inSpot}},inView:{get(){return inView}},carParts:{get(){return carParts}},car:{get(){return car}},VS:{get(){return VS}},mode:{get(){return mode},set(v){mode=v}},ch:{get(){return ch}},dView:{get(){return dView}},wView:{get(){return wView}},fireL:{get(){return fireL}}});
 try{await import('./plus.js')}catch(e){console.error('plus',e)}
 boot=true;if(loaded)finishLoad();

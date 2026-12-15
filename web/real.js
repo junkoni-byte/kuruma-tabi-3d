@@ -153,21 +153,52 @@ if(G.TREES){const{T:TT,chosen,ims,slots,hts}=G.TREES,V3=THREE.Vector3,M4=THREE.M
         const g2=new THREE.PlaneGeometry(R*.5,R*.92,1,1);g2.translate(0,R*.46,0);g2.rotateY(Math.PI/2);add(L,g2,m,nfn)}}
     for(let j=0;j<3;j++){const g=new THREE.PlaneGeometry(.07,.16);g.translate(0,.08,0);add(L,g,new M4().compose(new V3(0,.9,0),new Qn().setFromAxisAngle(new V3(0,1,0),j*2.09),new V3(1,1,1)),nfn)}
     return[fin(W),fin(L)]};
-  const CAP=150,VAR=[[...fir(),MB,MF],[...fir(),MB,MF],[...broad(false),MB,ML1],[...broad(false),MB,ML2],[...broad(true),MBW,MLB]].map(([gw,gl,mw,ml])=>{const a=new THREE.InstancedMesh(gw,mw,CAP),b=new THREE.InstancedMesh(gl,ml,CAP);for(const m of[a,b]){m.count=0;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;scene.add(m)}return{a,b,n:0}});
+  const CAP=150,VAR=[[...fir(),MB,MF],[...fir(),MB,MF],[...broad(false),MB,ML1],[...broad(false),MB,ML2],[...broad(true),MBW,MLB]].map(([gw,gl,mw,ml])=>{const a=new THREE.InstancedMesh(gw,mw,CAP),b=new THREE.InstancedMesh(gl,ml,CAP);for(const m of[a,b]){m.count=0;m.visible=false;m.castShadow=true;m.receiveShadow=true;scene.add(m)}return{a,b,n:0}});
   // 木ごとの情報：板のときの行列（もどす用）、立体のときの行列と色、どの形か
   const N=TT.length,impM=new Float32Array(N*16),m=new M4(),q=new Qn(),col=new THREE.Color(),INFO=[];
   for(let n=0;n<N;n++){ims[chosen[n]].getMatrixAt(slots[n],m);m.toArray(impM,n*16);const[x,z,kind]=TT[n],h=hts[n],y=m.elements[13]+.15,vi=kind===0?(n%2):kind===1?2+(n%2):4;
     q.setFromAxisAngle(new THREE.Vector3(0,1,0),(n*2.399)%6.283);const sx=h*(kind===0?1:.92+((n*7)%10)*.016);const M=new M4().compose(new THREE.Vector3(x,y-.05,z),q,new THREE.Vector3(sx,h,sx));
     const hv=((n*37)%100)/100;INFO.push({x,z,vi,M,c:new THREE.Color().setHSL(0,0,.82+.3*hv).multiply(kind===0?new THREE.Color(1,1,1):new THREE.Color(1-.12*hv,1,.92-.1*hv))})}
   const ZERO=new M4().makeScale(0,0,0),tmp=new M4();
-  TR3.update=()=>{const cp=G.cam.position,RIN=105,ROUT=122,want=[];for(let n=0;n<N;n++){const I=INFO[n],d=Math.hypot(I.x-cp.x,I.z-cp.z);if(d<(TR3.near.has(n)?ROUT:RIN))want.push([d,n])}
-    want.sort((a,b)=>a[0]-b[0]);const cnt=VAR.map(()=>0),now=new Set();for(const[,n]of want){const I=INFO[n],V=VAR[I.vi];if(cnt[I.vi]>=CAP)continue;const k=cnt[I.vi]++;V.a.setMatrixAt(k,I.M);V.b.setMatrixAt(k,I.M);V.b.setColorAt(k,I.c);now.add(n)}
-    VAR.forEach((V,i)=>{V.a.count=V.b.count=cnt[i];V.a.instanceMatrix.needsUpdate=V.b.instanceMatrix.needsUpdate=true;if(V.b.instanceColor)V.b.instanceColor.needsUpdate=true});
+  // 風で葉が動く分も含めた境界を使い、カメラと影の視野で別々に除外する。
+  function treeBounds(mesh){
+    mesh.computeBoundingSphere();
+    mesh.boundingSphere.radius+=2;
+  }
+  TR3.update=()=>{
+    const cp=G.cam.position,RIN=105,ROUT=122,want=[];
+    for(let n=0;n<N;n++){
+      const I=INFO[n],d2=(I.x-cp.x)**2+(I.z-cp.z)**2;
+      if(d2<(TR3.near.has(n)?ROUT: RIN)**2)want.push([d2,n]);
+    }
+    want.sort((a,b)=>a[0]-b[0]);
+    const cnt=VAR.map(()=>0),now=new Set();
+    for(const [,n] of want){
+      const vi=INFO[n].vi;
+      if(cnt[vi]>=CAP)continue;
+      cnt[vi]++;now.add(n);
+    }
+    // 木の集合が変わらなければ、距離順が入れ替わっても再転送は不要。
+    if(now.size===TR3.near.size&&[...now].every(n=>TR3.near.has(n)))return;
+    cnt.fill(0);
+    for(const n of now){
+      const I=INFO[n],V=VAR[I.vi],k=cnt[I.vi]++;
+      V.a.setMatrixAt(k,I.M);V.b.setMatrixAt(k,I.M);V.b.setColorAt(k,I.c);
+    }
+    VAR.forEach((V,i)=>{
+      for(const mesh of [V.a,V.b]){
+        mesh.count=cnt[i];mesh.visible=mesh.count>0;
+        if(!mesh.visible)continue;
+        treeBounds(mesh);
+        mesh.instanceMatrix.needsUpdate=true;
+        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      }
+    });
     const touched=new Set();for(const n of now)if(!TR3.near.has(n)){ims[chosen[n]].setMatrixAt(slots[n],ZERO);touched.add(chosen[n])}
     for(const n of TR3.near)if(!now.has(n)){tmp.fromArray(impM,n*16);ims[chosen[n]].setMatrixAt(slots[n],tmp);touched.add(chosen[n])}
     for(const c of touched)ims[c].instanceMatrix.needsUpdate=true;TR3.near=now};
   // 丘の一本木とポプラ並木も、立体の木に置きかえる
-  {const P=G.P_TREE;let old=null;scene.traverse(o=>{if(o.isMesh&&Math.abs(o.position.x-P.x)<.01&&Math.abs(o.position.z-P.z)<.01&&o.scale.x>10)old=o});if(old){old.visible=false;const[gw,gl]=broad(false),H=13.5;for(const[ge,ma]of[[gw,MB],[gl,ML1]]){const im=new THREE.InstancedMesh(ge,ma,1);im.setMatrixAt(0,new M4().compose(new V3(P.x,old.position.y+.1,P.z),new Qn(),new V3(H*1.25,H,H*1.25)));im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im)}}}
+  {const P=G.P_TREE;let old=null;scene.traverse(o=>{if(o.isMesh&&Math.abs(o.position.x-P.x)<.01&&Math.abs(o.position.z-P.z)<.01&&o.scale.x>10)old=o});if(old){old.visible=false;const[gw,gl]=broad(false),H=13.5;for(const[ge,ma]of[[gw,MB],[gl,ML1]]){const im=new THREE.InstancedMesh(ge,ma,1);im.setMatrixAt(0,new M4().compose(new V3(P.x,old.position.y+.1,P.z),new Qn(),new V3(H*1.25,H,H*1.25)));im.castShadow=true;im.receiveShadow=true;treeBounds(im);scene.add(im)}}}
   {const cones=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.geometry.parameters.radialSegments===8&&o.geometry.parameters.height>=9&&o.parent&&Math.abs(o.parent.position.x-G.P_POP.x)<.01)cones.push(o)});
     if(cones.length){// ポプラ：細長い樹形。幹に沿って上向きの枝と葉のかたまり
       const W=acc(),L=acc();limb(W,new V3(0,-.03,0),new V3(0,.96,0),.028,.004,8);const cc=new V3(0,.56,0),nfn=(x,y,z)=>new V3(x*3,(y-cc.y)*.5+.15,z*3).normalize(),qq=new Qn();
@@ -175,7 +206,7 @@ if(G.TREES){const{T:TT,chosen,ims,slots,hts}=G.TREES,V3=THREE.Vector3,M4=THREE.M
       for(let k=0;k<120;k++){const t=rnd(),y=.14+.84*t,rr=(.115*Math.sin(Math.PI*Math.pow(t,.7))+.015)*Math.sqrt(rnd()),a=rnd()*6.283;qq.setFromEuler(new THREE.Euler((rnd()-.5)*1.2,rnd()*6.283,(rnd()-.5)*1.2));card(L,new V3(Math.cos(a)*rr,y,Math.sin(a)*rr),.11*(.8+.5*rnd()),qq,(rnd()*4)|0,nfn)}
       const gw=fin(W),gl=fin(L),a=new THREE.InstancedMesh(gw,MB,cones.length),b=new THREE.InstancedMesh(gl,ML2,cones.length),wp=new V3();
       cones.forEach((c,i)=>{c.visible=false;c.parent.updateWorldMatrix(true,false);wp.set(c.position.x,0,c.position.z).applyMatrix4(c.parent.matrixWorld);const H=c.geometry.parameters.height*1.25+1.5,mm=new M4().compose(new V3(wp.x,G.groundY(wp.x,wp.z)-.05,wp.z),new Qn().setFromAxisAngle(new V3(0,1,0),i*1.7),new V3(H,H,H));a.setMatrixAt(i,mm);b.setMatrixAt(i,mm)});
-      for(const m2 of[a,b]){m2.castShadow=true;m2.receiveShadow=true;m2.frustumCulled=false;scene.add(m2)}
+      for(const m2 of[a,b]){m2.castShadow=true;m2.receiveShadow=true;treeBounds(m2);scene.add(m2)}
       // もとの短い幹もかくす
       const pg=cones[0].parent;for(const o of pg.children)if(o.isMesh&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.geometry.parameters.height-2.2)<.01)o.visible=false}}
   TR3.ready=true;TR3.VAR=VAR}

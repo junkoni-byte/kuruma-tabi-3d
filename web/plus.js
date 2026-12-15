@@ -45,6 +45,11 @@ body.play #xStat,body.play #xQ{display:block}
 #xT p{margin:6px 0 22px;font-size:15px;text-shadow:0 2px 8px #000}
 #xT .bt{display:flex;flex-direction:column;gap:9px;width:min(300px,80vw)}#xT button{padding:12px;font-size:17px;background:rgba(20,24,32,.72)}#xT button.pri{background:#ffb347;color:#2a1a00;font-weight:bold;border-color:#ffb347}
 #xT .cp{position:absolute;bottom:8px;font-size:11px;opacity:.7}
+@media(max-height:360px){
+  #xT{padding-bottom:26px}#xT h1{font-size:min(8vw,12vh)}
+  #xT p{margin:3px 0 10px;font-size:12px}#xT .bt{gap:5px}
+  #xT button{padding:7px;font-size:15px}
+}
 #view{left:190px!important;top:auto!important;bottom:10px;transform:none!important;font-size:11px!important;opacity:.85}#tr{max-width:70vw!important}@media(max-width:760px){#view{display:none}#tr{max-width:52vw!important;gap:4px!important}#tr small{display:none}#tr button{padding:5px 8px;font-size:12px!important}#bHelp,#bSnd,#bDress,#bTime{display:none}#tl{font-size:12px!important;max-width:44vw}#tl b{font-size:13px!important}#xStat{top:62px;min-width:140px;font-size:11px}#xQ{top:86px;max-width:50vw;font-size:10.5px}#toast{top:190px!important;font-size:13px!important;max-width:86vw}#xB{top:34%;width:80vw}#mini{width:112px!important;height:112px!important}#xP{bottom:auto;top:56%;font-size:13px;white-space:normal;text-align:center;max-width:80vw}#joy{bottom:140px!important}}
 `;document.head.appendChild(css);
 const el=(tag,id,cls,html)=>{const e=document.createElement(tag);if(id)e.id=id;if(cls)e.className=cls;if(html)e.innerHTML=html;document.body.appendChild(e);return e};
@@ -94,7 +99,7 @@ function applyQuality(){const q=S.quality;const pr=q==='low'?1:Math.min(devicePi
     composer.dispose();composer=null;
   }
   if(q!=='low'){mkComposer();if(composer){composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight)}}
-  if(grass)grass.geometry.instanceCount=q==='low'?14000:q==='mid'?40000:80000}
+}
 addEventListener('resize',()=>{if(composer)composer.setSize(innerWidth,innerHeight)});
 // 画質の自動調整：重くて1秒に28コマを下回る状態が3秒続いたら画質を1段下げる。軽くなって55コマ以上が10秒続いたら、
 // 自分で選んだ画質までもどす（変えるのは10秒以上あけて）。メニューで選んだ画質より上げることはない
@@ -164,6 +169,7 @@ const tmpC=new THREE.Color(),tmpC2=new THREE.Color();
 const env={e:50,dark:false,day:1,night:0};
 const lamps=[];
 function sunElev(h){h=(h%24+24)%24;if(h>=4.8&&h<=19.2)return 62*Math.sin(Math.PI*(h-4.8)/14.4);const x=h>19.2?h-19.2:h+4.8;return -32*Math.sin(Math.PI*x/9.6)}
+let clockKey;
 function envUpdate(){
   const h=S.time,e=sunElev(h);env.e=e;const day=sstep(1,13,e),night=1-sstep(-11,-2,e);env.day=day;env.night=night;env.dark=e<2.5;
   const az=Math.PI+(h-12)/24*Math.PI*2,er=Math.max(e,-3)*Math.PI/180;
@@ -187,7 +193,10 @@ function envUpdate(){
   sky.position.copy(cam.position);
   if(!skyU.map.value&&scene.background&&scene.background.isTexture){const t=scene.background;const t2=t.clone();t2.mapping=THREE.UVMapping;t2.wrapS=THREE.RepeatWrapping;t2.needsUpdate=true;skyU.map.value=t2;skyU.has.value=1;scene.background=null}
   else if(scene.background&&scene.background.isColor)scene.background=null;
-  const hh=Math.floor(h),mm=Math.floor((h-hh)*60);$('#clock').innerHTML=S.day+(S.tripEnd||S.day>TRIP_DAYS?'':'/'+TRIP_DAYS)+'日目 <b class="sl">'+SLOT_N[S.slot||0]+'</b> '+[0,1,2,3].map(i=>i<(S.slot||0)?'◇':i===(S.slot||0)?'◆':'◈').join('')+' '+WXN[S.wx.type][0]}
+  const key=[S.day,S.tripEnd,S.slot,S.wx.type].join('|');
+  if(key===clockKey)return;
+  clockKey=key;
+  $('#clock').innerHTML=S.day+(S.tripEnd||S.day>TRIP_DAYS?'':'/'+TRIP_DAYS)+'日目 <b class="sl">'+SLOT_N[S.slot||0]+'</b> '+[0,1,2,3].map(i=>i<(S.slot||0)?'◇':i===(S.slot||0)?'◆':'◈').join('')+' '+WXN[S.wx.type][0]}
 
 
 /* ================= weather ================= */
@@ -197,7 +206,7 @@ const WX={ov:0,rain:0,fog:0,snow:0,dim:0,flash:0,wet:0,thT:20,wip:0,wa:1.42};
 if(!S.wx||!WXT[S.wx.type])S.wx={type:'clear',left:2.5,auto:true};
 function setWx(type,quiet){S.wx.type=type;S.wx.left=1.5+rnd()*3;if(!quiet)G.toast(WXN[type][1])}
 function snowMat(m,k){if(!m)return;const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{prev&&prev.call(m,sh,r);sh.uniforms.uSnow=snowU;sh.fragmentShader='uniform float uSnow;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.9,.95),uSnow*${k.toFixed(2)});`)};m.customProgramCacheKey=()=>'snow'+k;m.needsUpdate=true}
-snowMat(G.terrain.material,1);snowMat(G.roadMat,.7);for(const k of['lot','gravel','forest','dirt'])snowMat(MAT[k],.85);snowMat(MAT.roofG,.8);snowMat(MAT.roofR,.8);
+snowMat(G.grassMat,1);snowMat(G.roadMat,.7);for(const k of['lot','gravel','forest','dirt'])snowMat(MAT[k],.85);snowMat(MAT.roofG,.8);snowMat(MAT.roofR,.8);
 const mkPrecip=(N,lines,vs,fs)=>{const st=lines?2:1,p=new Float32Array(N*3*st),e=new Float32Array(N*st);for(let i=0;i<N;i++){const x=rnd()*36,y=rnd()*22,z=rnd()*36;for(let k=0;k<st;k++){p.set([x,y,z],(i*st+k)*3);e[i*st+k]=k}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('en',new THREE.BufferAttribute(e,1));
   const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{camP:{value:new THREE.Vector3()},time:U.time,al:{value:0},inside:{value:0},br:{value:1},sc:{value:600}},vertexShader:vs,fragmentShader:fs});
@@ -230,6 +239,73 @@ function wxUpdate(dt,rdt,playing){const t=WXT[S.wx.type]||WXT.clear,k=Math.min(1
   for(const[m,a]of[[rainM,WX.rain*.5],[snowM,WX.snow*.95]]){m.visible=a>.01;if(m.visible){const u=m.material.uniforms;u.camP.value.copy(cam.position);u.al.value=a;u.inside.value=inside;u.br.value=br;u.sc.value=innerHeight*.9}}
   const wp=G.carParts&&G.carParts.wipers;if(wp){const on=Math.max(WX.rain,WX.snow)>.3&&G.mode==='drive';WX.wip=on?WX.wip+rdt*(WX.rain>.7?6:4):0;const tg=on?1.42-1.75*(.5-.5*Math.cos(WX.wip)):1.42;WX.wa+=(tg-WX.wa)*Math.min(1,rdt*10);for(const w of wp)w.rotation.z=WX.wa}}
 /* ================= grass ================= */
+// 草はカメラを中心に84mごとに繰り返す。元の乱数順を各区画内で保ち、
+// 画質を変えても同じ位置の草を使う。描画は全区画合わせて1回。
+function grassVisibility(geometry,offsets,size){
+  const side=12,unit=size/side,half=size/2,radius=size*.48;
+  const cells=Array.from({length:side*side},()=>({low:0,mid:0,count:0,seen:0,shown:false}));
+  const index=i=>Math.min(side-1,Math.floor(offsets[i]/unit));
+  const cellAt=i=>cells[index(i)+side*index(i+1)];
+  for(let i=0;i<offsets.length;i+=3){
+    const c=cellAt(i);
+    if(i<14000*3)c.low++;
+    if(i<40000*3)c.mid++;
+    c.count+=3;
+  }
+  for(const c of cells){
+    c.data=new Float32Array(c.count);c.count=0;
+  }
+  for(let i=0;i<offsets.length;i+=3){
+    const c=cellAt(i);
+    c.data[c.count++]=offsets[i];c.data[c.count++]=offsets[i+1];c.data[c.count++]=offsets[i+2];
+  }
+  // 高さテクスチャの線形補間が参照する範囲と、風でなびく穂先を含む。
+  const boxes=new Map(),stride=G.TN+1;
+  const texel=v=>clamp(Math.floor((v/WS+.5)*stride-.5),0,G.TN);
+  function bounds(i,j){
+    const key=i+','+j;
+    if(boxes.has(key))return boxes.get(key);
+    const x=i*unit-half,z=j*unit-half;
+    let lo=Infinity,hi=-Infinity;
+    const endX=Math.min(G.TN,texel(x+unit)+1),endZ=Math.min(G.TN,texel(z+unit)+1);
+    for(let b=texel(z);b<=endZ;b++)for(let a=texel(x);a<=endX;a++){
+      const h=G.TH[b*stride+a];lo=Math.min(lo,h);hi=Math.max(hi,h);
+    }
+    const box=new THREE.Box3(new THREE.Vector3(x-1,lo-1,z-1),new THREE.Vector3(x+unit+1,hi+2,z+unit+1));
+    boxes.set(key,box);return box;
+  }
+  const wrap=i=>(i%side+side)%side;
+  const vp=new THREE.Matrix4(),view=new THREE.Frustum(),attr=geometry.attributes.off;
+  attr.setUsage(THREE.DynamicDrawUsage);
+  let frame=0,quality=null;
+  return ()=>{
+    cam.updateMatrixWorld();
+    view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    const {x,z}=cam.position;
+    const start=v=>Math.floor((v+half-radius)/unit),end=v=>Math.floor((v+half+radius)/unit);
+    frame++;
+    for(let j=start(z);j<=end(z);j++)for(let i=start(x);i<=end(x);i++){
+      const dx=Math.max(0,Math.abs((i+.5)*unit-half-x)-unit*.5);
+      const dz=Math.max(0,Math.abs((j+.5)*unit-half-z)-unit*.5);
+      if(dx*dx+dz*dz<=radius*radius&&view.intersectsBox(bounds(i,j))){
+        cells[wrap(i)+side*wrap(j)].seen=frame;
+      }
+    }
+    if(quality===S.quality&&!cells.some(c=>c.shown!==(c.seen===frame)))return;
+    quality=S.quality;
+    let n=0;
+    for(const c of cells){
+      c.shown=c.seen===frame;
+      if(!c.shown)continue;
+      const len=quality==='low'?c.low*3:quality==='mid'?c.mid*3:c.count;
+      offsets.set(c.data.subarray(0,len),n);n+=len;
+    }
+    geometry.instanceCount=n/3;
+    attr.clearUpdateRanges();
+    if(n){attr.addUpdateRange(0,n);attr.needsUpdate=true}
+  };
+}
+
 {const N=80000,SZ=84;const g=new THREE.InstancedBufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,1,0,0,-.8,.4,0,.8,.4,0,-.5,.75,0,.5,.75,0,0,1,0],3));g.setIndex([0,1,2,1,3,2,2,3,4,3,5,4,4,5,6]);
   const off=new Float32Array(N*3);for(let i=0;i<N;i++){off[i*3]=rnd()*SZ;off[i*3+1]=rnd()*SZ;off[i*3+2]=rnd()}
@@ -249,9 +325,19 @@ function wxUpdate(dt,rdt,playing){const t=WXT[S.wx.type]||WXT.clear,k=Math.min(1
   const gu={camP:{value:new THREE.Vector3()},S:{value:SZ},WSz:{value:WS},time:U.time,hT:{value:hT},cT:{value:cT},mT:{value:mT},fT:{value:fT},lightC:{value:new THREE.Color(1,1,1)},fogC:{value:scene.fog.color},fogN:{value:300},fogF:{value:3800},snow:snowU};
   const mat=new THREE.ShaderMaterial({uniforms:gu,side:THREE.DoubleSide,
     vertexShader:`uniform vec3 camP;uniform float S,WSz,time;uniform sampler2D hT,cT,mT,fT;attribute vec3 off;varying vec3 vCol;varying float vY,vF;
-    void main(){vec2 xz=mod(off.xy-camP.xz,S)-S*.5+camP.xz;vec2 uv=(xz+WSz*.5)/WSz;float h=texture2D(hT,uv).r;float mk=texture2D(mT,vec2(uv.x,1.-uv.y)).r;vec3 tint=texture2D(cT,uv).rgb*1.6;
-     float dist=length(xz-camP.xz);float fade=1.-smoothstep(S*.34,S*.48,dist);vec4 fl=texture2D(fT,uv);float wheat=fl.x,plow=max(fl.y,fl.z),mown=fl.w;
-     float sc=fade*step(mk,.45)*(.55+off.z*.9)*mix(.34,.95,wheat)*(1.-plow)*(1.-mown*.6);   /* 土の畑には草を生やさない。麦は高く、刈った牧草地は低く */
+    void main(){
+     vec2 xz=mod(off.xy-camP.xz,S)-S*.5+camP.xz;
+     float dist=length(xz-camP.xz);
+     gl_Position=vec4(2.,2.,2.,1.);
+     if(dist>=S*.48)return;
+     vec2 uv=(xz+WSz*.5)/WSz;
+     float h=texture2D(hT,uv).r;
+     if(texture2D(mT,vec2(uv.x,1.-uv.y)).r>.45)return;
+     float fade=1.-smoothstep(S*.34,S*.48,dist);
+     vec4 fl=texture2D(fT,uv);float wheat=fl.x,plow=max(fl.y,fl.z),mown=fl.w;
+     float sc=fade*(.55+off.z*.9)*mix(.34,.95,wheat)*(1.-plow)*(1.-mown*.6);
+     if(sc<=0.)return;
+     vec3 tint=texture2D(cT,uv).rgb*1.6;
      float a=off.z*61.;vec2 dr=vec2(cos(a),sin(a));float y=position.y;
      float wind=sin(time*1.7+xz.x*.23+xz.y*.17)+.5*sin(time*2.9+xz.x*.61-xz.y*.43);
      vec3 wp=vec3(xz.x+dr.x*position.x*.035,h-.03+y*sc,xz.y+dr.y*position.x*.035);wp.xz+=(vec2(.14,.08)*wind+dr.yx*.1)*y*y*sc;
@@ -262,8 +348,8 @@ function wxUpdate(dt,rdt,playing){const t=WXT[S.wx.type]||WXT.clear,k=Math.min(1
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }`});
-  grass=new THREE.Mesh(g,mat);grass.frustumCulled=false;scene.add(grass);grass.userData.u=gu}
-function grassUpdate(){const u=grass.userData.u;u.camP.value.copy(cam.position);
+  grass=new THREE.Mesh(g,mat);grass.frustumCulled=false;scene.add(grass);grass.userData.u=gu;grass.userData.cull=grassVisibility(g,off,SZ)}
+function grassUpdate(){const u=grass.userData.u;
   const dl=clamp(sunDir.y*1.6,0,1);tmpC2.copy(sun.color).multiplyScalar(sun.intensity*(.2+.8*dl)*.55);u.lightC.value.copy(hemi.color).multiplyScalar(hemi.intensity*.75).add(tmpC2);u.fogN.value=scene.fog.near;u.fogF.value=scene.fog.far}
 
 /* ================= wind on trees / flowers ================= */
@@ -275,18 +361,19 @@ transformed.x+=(sin(uTime*1.4+wph)+.4*sin(uTime*3.1+wph*2.))*${amp.toFixed(3)}*w
 #endif`);sh.uniforms.uSnow=snowU;sh.fragmentShader='uniform float uSnow;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.9,.95),uSnow*.75);')};m.customProgramCacheKey=()=>'sway'+type+amp;m.needsUpdate=true}
 
 /* ================= particles ================= */
-class PS{constructor(n,add){this.n=n;this.i=0;this.p=new Float32Array(n*3);this.c=new Float32Array(n*4);this.s=new Float32Array(n);this.v=new Float32Array(n*3);this.life=new Float32Array(n);this.max=new Float32Array(n);this.o=new Array(n);
+class PS{constructor(n,add){this.n=n;this.i=0;this.active=0;this.p=new Float32Array(n*3);this.c=new Float32Array(n*4);this.s=new Float32Array(n);this.v=new Float32Array(n*3);this.life=new Float32Array(n);this.max=new Float32Array(n);this.o=new Array(n);
     const g=this.g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(this.p,3));g.setAttribute('col',new THREE.BufferAttribute(this.c,4));g.setAttribute('size',new THREE.BufferAttribute(this.s,1));
     this.m=new THREE.Points(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,uniforms:{sc:{value:600}},
       vertexShader:'attribute vec4 col;attribute float size;uniform float sc;varying vec4 vC;void main(){vC=col;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=size*sc/max(-mv.z,.1);gl_Position=projectionMatrix*mv;}',
       fragmentShader:`varying vec4 vC;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,${add?'.0':'.3'},d)*vC.a;if(a<.004)discard;gl_FragColor=vec4(vC.rgb,a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      }`}));this.m.frustumCulled=false;this.m.renderOrder=5;scene.add(this.m)}
-  emit(x,y,z,vx,vy,vz,r,g,b,a,size,life,o){const i=this.i=(this.i+1)%this.n;this.p.set([x,y,z],i*3);this.v.set([vx,vy,vz],i*3);this.c.set([r,g,b,a],i*4);this.s[i]=size;this.life[i]=this.max[i]=life;this.o[i]=o||{}}
-  update(dt){const{p,v,c,s,life,max,o,n}=this;for(let i=0;i<n;i++){if(life[i]<=0){if(c[i*4+3]!==0)c[i*4+3]=0;continue}life[i]-=dt;const q=o[i],t=life[i]/max[i];
+      }`}));this.m.visible=false;this.m.frustumCulled=false;this.m.renderOrder=5;scene.add(this.m)}
+  emit(x,y,z,vx,vy,vz,r,g,b,a,size,life,o){const i=this.i=(this.i+1)%this.n;if(this.life[i]<=0)this.active++;this.p.set([x,y,z],i*3);this.v.set([vx,vy,vz],i*3);this.c.set([r,g,b,a],i*4);this.s[i]=size;this.life[i]=this.max[i]=life;this.o[i]=o||{}}
+  update(dt){if(!this.active)return;const{p,v,c,s,life,max,o,n}=this;for(let i=0;i<n;i++){if(life[i]<=0){if(c[i*4+3]!==0)c[i*4+3]=0;continue}life[i]-=dt;if(life[i]<=0)this.active--;const q=o[i],t=life[i]/max[i];
       v[i*3+1]+=(q.g||0)*dt;const dr=Math.exp(-(q.d||0)*dt);v[i*3]*=dr;v[i*3+2]*=dr;p[i*3]+=v[i*3]*dt;p[i*3+1]+=v[i*3+1]*dt;p[i*3+2]+=v[i*3+2]*dt;s[i]+=(q.gr||0)*dt;
       c[i*4+3]=(q.a||1)*(q.blink?(.5+.5*Math.sin(life[i]*q.blink))*Math.min(1,t*4)*Math.min(1,(1-t)*4):Math.min(1,t*1.6))*(life[i]>0?1:0)}
+    this.m.visible=this.active>0;
     this.g.attributes.position.needsUpdate=this.g.attributes.col.needsUpdate=this.g.attributes.size.needsUpdate=true;this.m.material.uniforms.sc.value=innerHeight*.9}}
 const dust=new PS(500,false),glow=new PS(260,true);
 function fxUpdate(dt){
@@ -401,8 +488,10 @@ function birdUpdate(dt,t){for(const b of BIRDS){b.a+=b.sp*dt;const x=b.cx+Math.c
 const bar=(v,c)=>`<div class="b"><i style="width:${clamp(v,0,100)}%;background:${v<20?'#ff5a4d':c}"></i></div>`;
 const TITLES=['旅のはじまり','ドライブ好き','丘の案内人','車中泊の達人','丘のまちマスター'];
 const lv=()=>1+Math.floor(Math.sqrt(S.xp/120));
+let previousStats;
 function statDraw(){const g=(ic,tt,v,c)=>`<span class="g n" title="${tt}">${ic}<em style="color:${v<20?'#ff7a6b':'inherit'}">${Math.round(clamp(v,0,100))}</em></span>`;   // グラフではなく数字で
-  xStat.innerHTML=`<div class="row"><b>¥${S.money.toLocaleString()}</b><span class="lv" title="${TITLES[Math.min(lv()-1,4)]}">Lv.${lv()}</span>${g('⛽','燃料',S.fuel,'#ffb347')}${g('🍙','満腹',S.food,'#8fd17f')}${g('⚡','元気',S.energy,'#6ec3ff')}</div>`}
+  const stats=`<div class="row"><b>¥${S.money.toLocaleString()}</b><span class="lv" title="${TITLES[Math.min(lv()-1,4)]}">Lv.${lv()}</span>${g('⛽','燃料',S.fuel,'#ffb347')}${g('🍙','満腹',S.food,'#8fd17f')}${g('⚡','元気',S.energy,'#6ec3ff')}</div>`;
+  if(stats!==previousStats){xStat.innerHTML=stats;previousStats=stats}}
 const Q=[
   {id:'go',t:'車に乗って走り出そう',g:()=>S.dist>60||!!S.firstArr,r:[50,300]},
   {id:'st3',t:'名所のスタンプを3つ集める',p:()=>[SV.stamps.length,3],r:[100,800]},
@@ -1073,7 +1162,11 @@ G.hooks.update=(dt,rdt,now)=>{
 const _rest=rest;G.hooks.timeBtn=()=>{if(S.fuel<=0){S.fuel=12;G.toast('ロードサービスが燃料を少し分けてくれた')}_rest()};
 /* 軽量化：影の描き直しを、標準は2コマに1回・軽いは3コマに1回にする（きれい は毎コマ） */
 let shN=0;
-G.hooks.render=()=>{R.shadowMap.autoUpdate=true;   /* 影は毎フレーム描き直す（間引くと、人物について動く太陽と影がずれてプルプル震えるため） */if(composer)composer.render();else R.render(scene,cam);if(snap)doSnap()};
+G.hooks.render=()=>{
+  // camUpdate 後の位置で草の配置と視野判定をそろえる。
+  grass.userData.u.camP.value.copy(cam.position);
+  grass.userData.cull();
+  R.shadowMap.autoUpdate=true;   /* 影は毎フレーム描き直す（間引くと、人物について動く太陽と影がずれてプルプル震えるため） */if(composer)composer.render();else R.render(scene,cam);if(snap)doSnap()};
 addEventListener('pagehide',()=>{if(G.mode==='walk'||G.mode==='drive')saveNow()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&(G.mode==='walk'||G.mode==='drive'))saveNow()});
 applyQuality();envUpdate();statDraw();qDraw();
 xP.style.cursor='pointer';xP.style.pointerEvents='auto';xP.onclick=()=>interact();
@@ -1218,7 +1311,7 @@ setInterval(()=>{placeTop();avoidChar()},150);window.__avoidChar=avoidChar;windo
 /* ================= 動かない建物や小物をまとめて描く（描く回数を大きく減らして、軽くなめらかにする） =================
    しばらく様子を見て、位置も見た目も変わらない部品だけを、同じ材質どうし1つの形にまとめる。動くもの・透けるもの・特別な描き方のものはそのまま */
 let mergedOnce=false;
-function staticMerge(){if(mergedOnce)return;mergedOnce=true;const sc=G.scene,skip=new Set([G.car,G.ch&&G.ch.root,sky,grass].filter(Boolean)),cand=[];
+function staticMerge(){if(mergedOnce)return;mergedOnce=true;const sc=G.scene,skip=new Set([G.terrain,G.car,G.ch&&G.ch.root,sky,grass].filter(Boolean)),cand=[];
   for(const top of sc.children){if(skip.has(top)||!top.isObject3D)continue;let bad=false;top.traverse(o=>{if(o.isSkinnedMesh||o.isBone||o.isInstancedMesh||o.isPoints||o.isLine||o.isSprite||o.isLight&&o.castShadow)bad=true});if(bad)continue;
     top.traverse(o=>{if(!o.isMesh||Array.isArray(o.material)||!o.geometry||o.geometry.morphAttributes&&Object.keys(o.geometry.morphAttributes).length)return;const m=o.material;
       if(m.transparent||m.userData.vtx||m.onBeforeCompile&&/begin_vertex|position/.test(m.onBeforeCompile.toString())||m.isShaderMaterial||o.hasOwnProperty('onBeforeRender'))return;
@@ -1255,13 +1348,30 @@ function occList(){const sc=G.scene,ch=G.ch,out=[];if(!sc)return out;
 // 断面ビューなどで描かずに切り取っている所に当たったものは、さえぎっていないとみなす
 function occClipped(h){const o=h.object,ms=Array.isArray(o.material)?o.material:[o.material];const m=Array.isArray(o.material)&&h.face?o.material[h.face.materialIndex]:ms[0];const cps=(m&&m.clippingPlanes||[]).concat(G.R&&G.R.clippingPlanes||[]);for(const P of cps)if(P.distanceToPoint(h.point)<0)return true;return false}
 function occMat(m,a){const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;if(m.customProgramCacheKey)c.customProgramCacheKey=m.customProgramCacheKey;c.transparent=true;c.opacity=(m.opacity??1)*a;c.depthWrite=false;c.userData={...m.userData,occBase:m.opacity??1};return c}
+// 3本の視線が届く範囲の物だけを、詳しい三角形判定に渡す。
+// 動くドアや車もあるため、中心と半径は現在の行列から求める。
+const occSphere=new THREE.Sphere(),occNear=[],occHits=[],occPoint=new THREE.Vector3();
+function occCandidates(cp,joints){
+  let reach=0;
+  for(const j of joints)reach=Math.max(reach,j.getWorldPosition(occPoint).distanceTo(cp));
+  occNear.length=0;
+  for(const o of OCC.list){
+    const bound=o.geometry.boundingSphere;
+    if(bound){
+      occSphere.copy(bound).applyMatrix4(o.matrixWorld);
+      if(occSphere.center.distanceToSquared(cp)>(reach+occSphere.radius)**2)continue;
+    }
+    occNear.push(o);
+  }
+}
 function occStep(dt){const mode=G.mode,ch=G.ch,cam=G.cam;const on=!window.__noOcc&&ch&&cam&&(mode==='walk'||mode==='inside')&&!document.body.classList.contains('cine');
   OCC.hit.clear();
   if(on){const now=performance.now();if(now-OCC.last>700){OCC.list=occList();OCC.last=now}
     const J=ch.J,pts=[J.head,J.spine,J.hips].filter(Boolean),cp=cam.getWorldPosition(new THREE.Vector3());
     const hd=J.head.getWorldPosition(OCC.v);if(cp.distanceTo(hd)>.55){   // 一人称（カメラが頭の中）のときは何もしない
+      occCandidates(cp,pts);
       for(const j of pts){j.getWorldPosition(OCC.v);OCC.d.subVectors(OCC.v,cp);const L=OCC.d.length();if(L<.6)continue;OCC.d.divideScalar(L);
-        OCC.rc.set(cp,OCC.d);OCC.rc.near=.05;OCC.rc.far=L-.22;const hs=OCC.rc.intersectObjects(OCC.list,false);for(const h of hs){if(occClipped(h))continue;OCC.hit.add(h.object)}}}}
+        OCC.rc.set(cp,OCC.d);OCC.rc.near=.05;OCC.rc.far=L-.22;occHits.length=0;const hs=OCC.rc.intersectObjects(occNear,false,occHits);for(const h of hs){if(occClipped(h))continue;OCC.hit.add(h.object)}}}}
   // まとめて描いている部品にかかったら、そのまとまりを元の部品にもどす（次の確認から、部品ごとに透かす）
   for(const o of OCC.hit)if(o.userData.merged&&o.userData.grp&&!o.userData.grp.dead){unmerge(o.userData.grp);OCC.last=0}
   for(const o of OCC.hit)if(!o.userData.merged&&!OCC.fade.has(o)&&o.material){const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>!m||m.isShaderMaterial))continue;

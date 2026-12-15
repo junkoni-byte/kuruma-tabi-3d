@@ -311,20 +311,35 @@ function navTarget(){
   return null}
 const TOUCH=()=>!!G.TOUCH;
 let navT=0,navCur=null,navNear=false;
+const navText=xNav.querySelector('.tx'),navArrow=xNav.querySelector('.ar'),navDist=xNav.querySelector('.d');
+const navDirection=new THREE.Vector3();
+let navHTML='';
+function navLabel(html){
+  if(html===navHTML)return;
+  navText.innerHTML=html;navHTML=html;
+}
 function navUpdate(dt){const on=['walk','drive'].includes(G.mode)&&!G.inRoom&&!(G.mode==='drive'&&G.dView==='cabin');navT-=dt;if(navT<=0){navT=.25;navCur=on&&!S.navOff?navTarget():null}
   const T=navCur;if(!on){xNav.style.display='none';navG.visible=false;return}
-  if(S.navOff){xNav.style.display='flex';xNav.className='off';xNav.querySelector('.tx').innerHTML='🧭 ナビ：オフ（押すとオン）';navG.visible=false;return}
+  if(S.navOff){xNav.style.display='flex';if(xNav.className!=='off')xNav.className='off';navLabel('🧭 ナビ：オフ（押すとオン）');navG.visible=false;return}
   if(!T){xNav.style.display='none';navG.visible=false;return}
-  const[mx,mz]=meXZ(),d=Math.max(0,Math.hypot(T.x-mx,T.z-mz)-T.r*.5),near=Math.hypot(T.x-mx,T.z-mz)<T.r,c=near?NAVC.near:NAVC.far;navNear=near;
+  const[mx,mz]=meXZ(),dist=Math.hypot(T.x-mx,T.z-mz),d=Math.max(0,dist-T.r*.5),near=dist<T.r,c=near?NAVC.near:NAVC.far;navNear=near;
   // 画面の矢印：カメラの向きに対して、目的地がどちらにあるか
-  const cd=G.cam.getWorldDirection(new THREE.Vector3()),cy=G.mode==='drive'?CAR.yaw:Math.atan2(cd.x,cd.z),by=Math.atan2(T.x-mx,T.z-mz);/* 運転中は、視点ではなく車の向きを基準にする（どの視点でも、上＝前） */let rel=by-cy;rel=Math.atan2(Math.sin(rel),Math.cos(rel));
-  xNav.style.display='flex';xNav.className=near?'near':'';xNav.style.setProperty('--nc',near?'#3ee07c':'#ffb43a');
-  xNav.querySelector('.ar').style.transform=`rotate(${(-rel*180/Math.PI).toFixed(1)}deg)`;
-  const tx=`<b>${T.ic} ${T.t}</b><small>${near&&T.arrive?'✨ '+T.arrive:T.h}</small>`;const q=xNav.querySelector('.tx');if(q.innerHTML!==tx)q.innerHTML=tx;
-  xNav.querySelector('.d').textContent=near?'到着':(d>=1000?(d/1000).toFixed(1)+'km':Math.round(d/5)*5+'m');
+  const driving=G.mode==='drive';
+  if(!driving)G.cam.getWorldDirection(navDirection);
+  const cy=driving?CAR.yaw:Math.atan2(navDirection.x,navDirection.z),by=Math.atan2(T.x-mx,T.z-mz);/* 運転中は、視点ではなく車の向きを基準にする（どの視点でも、上＝前） */let rel=by-cy;rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+  xNav.style.display='flex';
+  const cls=near?'near':'';
+  if(xNav.className!==cls){
+    xNav.className=cls;
+    xNav.style.setProperty('--nc',near?'#3ee07c':'#ffb43a');
+  }
+  navArrow.style.transform=`rotate(${(-rel*180/Math.PI).toFixed(1)}deg)`;
+  navLabel(`<b>${T.ic} ${T.t}</b><small>${near&&T.arrive?'✨ '+T.arrive:T.h}</small>`);
+  const distance=near?'到着':(d>=1000?(d/1000).toFixed(1)+'km':Math.round(d/5)*5+'m');
+  if(navDist.textContent!==distance)navDist.textContent=distance;
   // 3Dの目印
   navG.visible=!document.body.classList.contains('cine');beamG.visible=arr.visible=!near;   // 着いたら光の柱と矢印は消して、地面の輪だけ残す（建物をかくさない）
-  const gy=G.groundY(T.x,T.z),tt=performance.now()/1000,dist=Math.hypot(T.x-mx,T.z-mz);
+  const gy=G.groundY(T.x,T.z),tt=performance.now()/1000;
   navG.position.set(T.x,gy,T.z);const br=clamp(T.r*.08,.5,2.2)*(1+dist/400);beamG.scale.set(br,clamp(40+dist*.15,40,120),br);
   beamM.color.copy(c);beamM.opacity=near?.4:.75;arM.color.copy(c);rgM.color.copy(c);ring2.material.color.copy(c);
   const rr=clamp(T.r*.5,1.4,14);ring.scale.setScalar(rr);ring.position.y=.25;const k=(tt*.6)%1;ring2.scale.setScalar(rr*(1+k*.6));ring2.position.y=.25;ring2.material.opacity=.7*(1-k);
