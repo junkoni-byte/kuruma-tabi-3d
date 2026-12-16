@@ -405,16 +405,19 @@ if(!(gl_FragColor.r==gl_FragColor.r&&gl_FragColor.g==gl_FragColor.g&&gl_FragColo
     {float mb=smoothstep(.755,.762,vMapUv.x)*smoothstep(.927,.92,vMapUv.x)*smoothstep(.008,.014,vMapUv.y)*smoothstep(.14,.134,vMapUv.y);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.45,.5),mb*.9);totalEmissiveRadiance+=vec3(.28,.1,.12)*mb;}`)};skinMat.customProgramCacheKey=()=>pk+'|mouthpink'}
   // 頬のほんのりした赤みと、顔の肌のなめらかさ：頂点ごとに「赤み」「なめらかさ」の重みを持たせ、肌の色の計算で使う
-  if(eyeG.length===2&&!m){const ht=Math.abs(eyeG[0].position.x),ey=hcW.y+eyeG[0].position.y,ez=hcW.z+eyeG[0].position.z,fx=new Float32Array(nR*2);
-    for(let r=0;r<nR;r++){const v=bmap[r];if(hw[v]<.3)continue;const x=P[v*3],y=P[v*3+1],z=P[v*3+2];if(z<ez-3.2*ht)continue;
-      const dx=Math.abs(x-hcW.x)-1.25*ht,dy=y-(ey-1.45*ht),dz=z-(ez-.4*ht);fx[r*2]=Math.exp(-(dx*dx+dy*dy*1.4+dz*dz*.6)/(ht*ht*.75))*(kid?1.2:1);
-      fx[r*2+1]=Math.min(1,hw[v])*Math.min(1,Math.max(0,(z-(ez-3.2*ht))/(1.5*ht)))}
-    const at=new THREE.BufferAttribute(fx,2);for(const k of skinned)if(k.material===skinMat&&k.geometry.attributes.position.count===nR)k.geometry.setAttribute('fx',at);
+  if(eyeG.length===2&&!m){const ht=Math.abs(eyeG[0].position.x),ey=hcW.y+eyeG[0].position.y,ez=hcW.z+eyeG[0].position.z,fx=new Float32Array(nR*3),bN=body.geometry.attributes.normal;
+    for(let r=0;r<nR;r++){const v=bmap[r],y=P[v*3+1];
+      // 首：首の骨につく所と、あごより下の頭の所。陰で茶色く沈まないよう、顔の肌色にそろえる重み
+      {const wn=Math.min(1,wOf(v,NEK)+(y<ey-3.3*ht?hw[v]:0)),yb=JP.neck.y-.06,ny=bN.getY(r),uj=y<ey-2.3*ht?Math.min(1,hw[v])*Math.min(1,Math.max(0,(-ny-.1)/.4)):0;fx[r*3+2]=Math.max(uj,wn*Math.min(1,Math.max(0,(y-yb)/.04)))}
+      if(hw[v]<.3)continue;const x=P[v*3],z=P[v*3+2];if(z<ez-3.2*ht)continue;
+      const dx=Math.abs(x-hcW.x)-1.25*ht,dy=y-(ey-1.45*ht),dz=z-(ez-.4*ht);fx[r*3]=Math.exp(-(dx*dx+dy*dy*1.4+dz*dz*.6)/(ht*ht*.75))*(kid?1.2:1);
+      fx[r*3+1]=Math.min(1,hw[v])*Math.min(1,Math.max(0,(z-(ez-3.2*ht))/(1.5*ht)))}
+    const at=new THREE.BufferAttribute(fx,3);for(const k of skinned)if(k.material===skinMat&&k.geometry.attributes.position.count===nR)k.geometry.setAttribute('fx',at);
     const prev=skinMat.onBeforeCompile,pk=skinMat.customProgramCacheKey();skinMat.onBeforeCompile=(sh,r)=>{prev.call(skinMat,sh,r);
-      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fx;varying vec2 vFx;').replace('#include <uv_vertex>','#include <uv_vertex>\nvFx=fx;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vFx;').replace('#include <map_fragment>',`#include <map_fragment>
-      {vec4 sb=texture2D(map,vMapUv,2.2);diffuseColor.rgb*=mix(vec3(1.),sb.rgb/max(sampledDiffuseColor.rgb,vec3(.03)),.55*vFx.y);
-       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,.8,.82),.5*vFx.x);}`)};skinMat.customProgramCacheKey=()=>pk+'|cheek1'}
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 fx;varying vec3 vFx;').replace('#include <uv_vertex>','#include <uv_vertex>\nvFx=fx;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vFx;').replace('#include <map_fragment>',`#include <map_fragment>
+      {vec4 sb=texture2D(map,vMapUv,2.2);diffuseColor.rgb*=mix(vec3(1.),sb.rgb/max(sampledDiffuseColor.rgb,vec3(.03)),clamp(.55*vFx.y+.85*vFx.z,0.,1.))*(1.+.12*vFx.z);totalEmissiveRadiance+=diffuseColor.rgb*.22*vFx.z;
+       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,.8,.82),.5*vFx.x);}`)};skinMat.customProgramCacheKey=()=>pk+'|cheek2'}
   const headR=dirWrap(hcW);
   if(hairPos){ // 生え際：髪に覆われた頭皮に髪色をにじませ、額に向かってなだらかに消す
     const NA=48,NE=24,hb=new Float32Array(NA*NE);for(let i=0;i<hairPos.length;i+=3){const dx=hairPos[i],dy=hairPos[i+1],dz=hairPos[i+2],r=Math.hypot(dx,dy,dz);if(r<1e-4||r>.3)continue;const a=Math.floor(((Math.atan2(dx,dz)/TAU+1)%1)*NA)%NA,e=clamp(Math.floor((Math.asin(dy/r)/Math.PI+.5)*NE),0,NE-1);if(r>hb[e*NA+a])hb[e*NA+a]=r}
